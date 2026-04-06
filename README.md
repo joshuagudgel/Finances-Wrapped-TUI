@@ -42,6 +42,11 @@ Upload bank statements, organize transactions and generate spending summaries th
 - **Undo Operations**: Complete undo functionality for imports and bulk operations
 - **Data Persistence**: SQLite-based storage in the user's home directory
 - **Error Handling**: Graceful error handling with user-friendly messages
+- **User Preferences**: Persistent application settings for enhanced user experience
+  - **Last Import Directory**: File picker remembers the last directory used for bank statement imports
+  - **Smart Fallback**: If the saved directory no longer exists, finds the closest existing parent directory
+  - **Automatic Saving**: Directory path saved only after successful imports
+  - **Cross-Session Persistence**: Preferences persist across application restarts
 
 ### User Interface
 
@@ -97,6 +102,9 @@ go test ./internal/storage -run "TestCategory|TestGetDefault" -v
 
 # Run all transaction tests
 go test ./internal/storage -run "Test.*Transaction" -v
+
+# Run user preferences tests
+go test ./internal/storage -run "TestUserPreferences" -v
 
 # Run validation tests
 go test ./internal/validation -v

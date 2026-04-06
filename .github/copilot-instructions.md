@@ -188,6 +188,61 @@ type TransactionAuditEvent struct {
 - **Created during CSV imports (tracks ML predictions and confidence scores)**
 - Provides audit trail for user actions and system changes
 
+### User Preferences System
+
+**UserPreferencesStore** manages application-level settings for enhanced user experience:
+
+```go
+type UserPreferencesStore struct {
+    db     *database.Connection
+    helper *database.SQLHelper
+}
+```
+
+**Key Operations**:
+
+```go
+// Core CRUD operations
+store.UserPreferences.GetPreference(key string) (string, error)
+store.UserPreferences.SetPreference(key, value string) error
+store.UserPreferences.DeletePreference(key string) error
+store.UserPreferences.HasPreference(key string) bool
+store.UserPreferences.GetPreferenceWithDefault(key, default string) string
+
+// Convenience methods for file picker improvements
+store.GetLastImportDirectory() string                    // Smart directory resolution with fallback
+store.SaveLastImportDirectory(filePath string) error     // Save directory after successful import
+```
+
+**Last Import Directory Feature**:
+
+- **Automatic Saving**: Directory saved only after successful CSV imports (both standard and override imports)
+- **Smart Fallback**: Uses `types.FindClosestExistingDirectory()` to walk up directory tree until finding existing parent
+- **File Picker Integration**: Both file picker entry points (`'i'` and `'f'` keys) use saved directory preference
+- **Cross-Session Persistence**: Preferences survive application restarts via SQLite storage
+- **Error Handling**: Non-blocking warnings if preference operations fail (doesn't affect core functionality)
+
+**Database Schema**:
+
+```sql
+CREATE TABLE user_preferences (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    preference_key TEXT NOT NULL UNIQUE,
+    preference_value TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (length(preference_key) > 0),
+    CHECK (length(preference_value) > 0)
+);
+```
+
+**Implementation Pattern**:
+
+- **Generic Storage**: Key-value pairs allow future preference expansion
+- **UPSERT Operations**: `INSERT OR REPLACE` handles both creation and updates
+- **Input Validation**: Prevents empty keys/values, provides meaningful error messages
+- **100% Test Coverage**: Comprehensive test suite covering all scenarios including edge cases
+
 ### Validation System
 
 **Location**: `internal/validation/` package with types in `internal/types/types.go`
@@ -376,12 +431,18 @@ deleteTransactionAmount string // Stores formatted amount for display
   - **Confidence-Based Decisions**: High-confidence predictions (>0.7) auto-assign, low-confidence falls back
   - **Audit Trail Integration**: All ML predictions tracked with confidence scores
   - **Self-Improving**: Gets better over time as users make corrections
-- ✅ **Comprehensive Test Coverage**: Robust testing infrastructure with 78.4% coverage
+- ✅ **Comprehensive Test Coverage**: Robust testing infrastructure with 80.0% coverage
   - **100% Critical Workflow Testing**: All primary import and coordination workflows tested
   - **Integration Testing**: Real CSV files, database operations, cross-domain coordination
   - **ML Testing**: Category prediction and confidence validation
   - **Error Scenario Coverage**: Validation failures, parsing errors, edge cases
   - **Atomic Import Validation**: Complete transaction safety and rollback testing
+- ✅ **User Preferences System**: Persistent application settings for enhanced user experience
+  - **Last Import Directory**: File picker remembers last used directory across sessions
+  - **Smart Directory Fallback**: Automatically finds closest existing parent directory if saved path is inaccessible
+  - **Seamless Integration**: Preferences saved only after successful operations
+  - **Generic Storage Pattern**: Key-value preference system supports future setting expansions
+  - **Complete Test Coverage**: 100% test coverage including edge cases and error scenarios
 
 ## Implementation Patterns
 
@@ -499,9 +560,11 @@ auditEvent.CategoryConfidence = prediction.Confidence
 - `internal/storage/csv_templates.go`: CSV template domain store (template management - CRUD operations, validation, defaults)
 - `internal/storage/csv_parser.go`: CSV parsing logic (file processing, transaction creation from template definitions, ML integration, duplicate detection)
 - `internal/storage/transaction_audit_events.go`: Audit trail store (ML training data, user behavior tracking)
+- `internal/storage/user_preferences.go`: User preferences domain store (application settings, last import directory)
 - `internal/storage/interfaces.go`: Domain store contracts and result types
 - `internal/ml/categorizer.go`: ML categorization service (embeddings-based transaction categorization)
 - `internal/types/types.go`: Core data structures with validation methods
+- `internal/types/file_utils.go`: File system utilities (directory validation, path resolution)
 - `internal/validation/`: Validation system (validators, errors, helpers, examples, tests)
 - `internal/ui/*`: Supporting files for managing state
 
@@ -515,6 +578,11 @@ m.store.Transactions.GetTransactions()           // Transaction operations
 m.store.Categories.GetCategories()               // Category operations
 m.store.Statements.GetStatementHistory()         // Bank statement operations
 m.store.Templates.GetCSVTemplates()              // CSV template operations
+m.store.UserPreferences.GetPreference(key)       // User preference operations
+
+// Convenience methods for common preferences
+m.store.GetLastImportDirectory()                 // File picker directory preference
+m.store.SaveLastImportDirectory(filePath)        // Save directory after successful import
 
 // Cross-domain operations (moved to domain stores with dependency injection)
 m.store.Statements.UndoImport(statementId)       // Cross-domain undo (BankStatementStore)
@@ -542,6 +610,7 @@ m.store.GetMLCategorizerStats()                  // ML performance statistics
 - **CSVTemplateStore**: Template management, CSV parsing, transaction parsing from templates, deletion with safety checks (86% test coverage)
 - **CSVParser**: CSV parsing service with ML integration, validation, duplicate detection (coordination service)
 - **TransactionAuditStore**: Audit trail tracking, ML training data, user behavior analysis (25% coverage - critical methods tested)
+- **UserPreferencesStore**: Application settings persistence, user experience improvements (100% test coverage)
 - **ML Categorizer**: Text similarity-based category prediction, training from audit events, confidence scoring
 - **Main Store**: Initialization, coordination layer, import workflows, analytics, ML management (100% test coverage - all 11 methods)
 
