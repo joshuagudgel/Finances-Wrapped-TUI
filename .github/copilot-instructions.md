@@ -842,6 +842,7 @@ newTransactions, duplicates, err := s.Templates.ParseCSVTransactionsWithDuplicat
 "importing"  → "completed"  // Successful import
 "importing"  → "failed"     // Import error occurred
 "completed" → "undone"     // User undo operation
+"override"  → "undone"     // User undo operation (override imports are also manageable)
 "failed"    → (retry)      // Manual retry (future feature)
 "undone"    → (delete)     // Permanent removal
 ````

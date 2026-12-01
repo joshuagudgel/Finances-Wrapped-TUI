@@ -156,8 +156,8 @@ func (m model) handleBankStatementManageView(key string) (tea.Model, tea.Cmd) {
 func (m model) getAvailableActions(stmt types.BankStatement) []string {
 	var actions []string
 
-	// Add manage transactions option for completed statements
-	if stmt.Status == "completed" {
+	// Override imports still have transactions to manage, so they get the same option as completed ones
+	if stmt.Status == "completed" || stmt.Status == "override" {
 		actions = append(actions, "Manage Transactions")
 	}
 
