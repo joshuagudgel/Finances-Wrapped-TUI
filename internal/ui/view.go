@@ -100,114 +100,7 @@ func (m model) View() string {
 			ItemStyle: headerStyle,
 		}.render()
 	case listView:
-		// view transactions in one large list
-		// headers stay along top with aligned columns
-
-		// Show deletion confirmation if pending
-		if m.pendingDeleteTx {
-			desc := m.deleteTransactionDesc
-			if len(desc) > 30 {
-				desc = desc[:27] + "..."
-			}
-			s += warningStyle.Render(fmt.Sprintf("Delete transaction: %s ($%s)? (y/n/Esc)", desc, m.deleteTransactionAmount)) + "\n\n"
-		}
-
-		s += fmt.Sprintf("%-12s | %-40s | %12s | %-20s | %-15s\n",
-			headerStyle.Render("Date"),
-			headerStyle.Render("Description"),
-			headerStyle.Render("Amount"),
-			headerStyle.Render("Category"),
-			headerStyle.Render("Type")) + "\n"
-
-		headerLines := 4 // App title + debug + empty line + header line
-		availableHeight := m.windowHeight - headerLines - 2
-
-		if availableHeight <= 0 {
-			availableHeight = 10 // Fallback minimum
-		}
-
-		// Calculate scroll offset
-		startIndex := 0
-		if len(m.transactions) > availableHeight {
-			startIndex = m.listIndex - availableHeight/2
-			if startIndex < 0 {
-				startIndex = 0
-			}
-			if startIndex > len(m.transactions)-availableHeight {
-				startIndex = len(m.transactions) - availableHeight
-			}
-		}
-
-		endIndex := startIndex + availableHeight
-		if endIndex > len(m.transactions) {
-			endIndex = len(m.transactions)
-		}
-
-		// Render visible transactions with selection indicators
-		for i := startIndex; i < endIndex; i++ {
-			t := m.transactions[i]
-			prefix := " "
-
-			if m.isMultiSelectMode {
-				if m.selectedTxIds[t.Id] {
-					prefix = "✓"
-				} else {
-					prefix = " "
-				}
-
-				if i == m.listIndex {
-					prefix += ">"
-				} else {
-					prefix += " "
-				}
-			} else if i == m.listIndex {
-				prefix = ">"
-			}
-
-			// Format transaction data with aligned columns
-			description := t.Description
-			if len(description) > 40 {
-				description = description[:37] + "..."
-			}
-
-			categoryName := m.getCategoryDisplayName(t.CategoryId)
-			if len(categoryName) > 20 {
-				categoryName = categoryName[:17] + "..."
-			}
-
-			transactionType := t.TransactionType
-			if len(transactionType) > 15 {
-				transactionType = transactionType[:12] + "..."
-			}
-
-			s += enumeratorStyle.Render(prefix) + fmt.Sprintf("%-12s | %-40s | %12.2f | %-20s | %-15s\n",
-				formatDateForDisplay(t.Date.Format("2006-01-02")),
-				description,
-				t.Amount,
-				categoryName,
-				transactionType)
-		}
-
-		// Fill remaining space if needed
-		for i := endIndex - startIndex; i < availableHeight; i++ {
-			s += "\n"
-		}
-
-		if len(m.transactions) == 0 {
-			s += faintStyle.Render("Import a bank statement to view transactions.")
-		} else {
-			scrollInfo := ""
-			if len(m.transactions) > availableHeight {
-				scrollInfo = fmt.Sprintf(" (%d/%d)", m.listIndex+1, len(m.transactions))
-			}
-
-			// Updated help text based on mode
-			if m.isMultiSelectMode {
-				s += faintStyle.Render("Enter: Toggle Selection | e: Edit Selected | m: Exit Multi-Select | Esc: Menu" + scrollInfo)
-			} else {
-				s += faintStyle.Render("Up/Down: Navigate | e: Edit | m: Multi-Select | d: Delete | Esc: Menu" + scrollInfo)
-			}
-		}
+		s += m.renderAllTransactionsView()
 	case editView:
 		s += headerStyle.Render("Edit Transaction") + "\n\n"
 
@@ -493,7 +386,7 @@ func (m model) View() string {
 		s += faintStyle.Render("t: Select Template | f: Choose File | h: Manage Statements | Esc: Menu")
 
 	case undoConfirmView:
-		return m.renderUndoConfirmView()
+		s += m.renderUndoConfirmView()
 
 	case statementOverlapView:
 		s += headerStyle.Render("Import Overlap Warning") + "\n\n"
@@ -553,22 +446,22 @@ func (m model) View() string {
 		s += "\n" + faintStyle.Render("Esc: Go Back")
 
 	case bankStatementListView:
-		return m.renderBankStatementListView()
+		s += m.renderBankStatementListView()
 
 	case bankStatementManageView:
-		return m.renderBankStatementManageView()
+		s += m.renderBankStatementManageView()
 
 	case statementTransactionListView:
-		return m.renderStatementTransactionListView()
+		s += m.renderStatementTransactionListView()
 
 	case analyticsView:
-		return m.renderAnalyticsView()
+		s += m.renderAnalyticsView()
 	case snapshotNameInputView:
-		return m.renderSnapshotNameInputView()
+		s += m.renderSnapshotNameInputView()
 	case snapshotSavePickerView:
-		return m.renderSnapshotSavePickerView()
+		s += m.renderSnapshotSavePickerView()
 	case snapshotLoadPickerView:
-		return m.renderSnapshotLoadPickerView()
+		s += m.renderSnapshotLoadPickerView()
 	}
 
 	return s
@@ -1967,6 +1860,18 @@ func (m model) renderBankStatementManageView() string {
 	return s
 }
 
+// renderAllTransactionsView renders every transaction (listView) on the shared screen frame.
+func (m model) renderAllTransactionsView() string {
+	sc := screen{Title: "All Transactions"}
+	if m.pendingDeleteTx {
+		sc.Banner = m.deletePromptBanner()
+	}
+	if len(m.transactions) > 0 {
+		sc.Hints = m.transactionListHints("Menu")
+	}
+	return m.renderTransactionScreen(sc, m.transactions, m.listIndex, "Import a bank statement to view transactions.")
+}
+
 // renderStatementTransactionListView renders the filtered transaction list for a specific bank statement
 func (m model) renderStatementTransactionListView() string {
 	stmt, err := m.store.Statements.GetStatementById(m.currentStatementId)
@@ -1974,124 +1879,71 @@ func (m model) renderStatementTransactionListView() string {
 		return "Error: Statement not found"
 	}
 
-	var s string
-	s += headerStyle.Render("Transactions: "+stmt.Filename) + "\n"
-	s += faintStyle.Render("Period: "+stmt.PeriodStart.Format("2006-01-02")+" to "+stmt.PeriodEnd.Format("2006-01-02")) + " | " +
-		faintStyle.Render(fmt.Sprintf("%d transactions", len(m.filteredTransactions))) + "\n\n"
-
-	// Show deletion confirmation if pending
+	banner := faintStyle.Render(fmt.Sprintf("Period: %s to %s | %d transactions", stmt.PeriodStart.Format("2006-01-02"), stmt.PeriodEnd.Format("2006-01-02"), len(m.filteredTransactions)))
 	if m.pendingDeleteTx {
-		desc := m.deleteTransactionDesc
-		if len(desc) > 30 {
-			desc = desc[:27] + "..."
-		}
-		s += warningStyle.Render(fmt.Sprintf("Delete transaction: %s ($%s)? (y/n/Esc)", desc, m.deleteTransactionAmount)) + "\n\n"
+		banner = m.deletePromptBanner() + "\n" + banner
 	}
-
-	// Column headers with aligned columns
-	s += fmt.Sprintf("%-12s | %-40s | %12s | %-20s | %-15s\n",
-		headerStyle.Render("Date"),
-		headerStyle.Render("Description"),
-		headerStyle.Render("Amount"),
-		headerStyle.Render("Category"),
-		headerStyle.Render("Type")) + "\n"
-
-	// Display message if exists
+	sc := screen{
+		Title:  "Transactions: " + stmt.Filename,
+		Banner: banner,
+	}
 	if m.statementTxMessage != "" {
-		s += successStyle.Render(m.statementTxMessage) + "\n\n"
+		sc.Notice = notice{Text: m.statementTxMessage, Kind: noticeSuccess}
 	}
-
-	headerLines := 6 // Title + period + headers + messages + padding
-	availableHeight := m.windowHeight - headerLines - 2
-
-	if availableHeight <= 0 {
-		availableHeight = 10 // Fallback minimum
+	if len(m.filteredTransactions) > 0 {
+		sc.Hints = m.transactionListHints("Back")
 	}
+	return m.renderTransactionScreen(sc, m.filteredTransactions, m.filteredListIndex, "No transactions found for this statement.")
+}
 
-	// Calculate scroll offset
-	startIndex := 0
-	if len(m.filteredTransactions) > availableHeight {
-		startIndex = m.filteredListIndex - availableHeight/2
-		if startIndex < 0 {
-			startIndex = 0
-		}
-		if startIndex > len(m.filteredTransactions)-availableHeight {
-			startIndex = len(m.filteredTransactions) - availableHeight
-		}
+// renderTransactionScreen fills sc with a transaction table sized to the window and returns the page.
+func (m model) renderTransactionScreen(sc screen, txs []types.Transaction, cursor int, empty string) string {
+	list := transactionList{
+		Rows:        m.transactionRows(txs),
+		Cursor:      cursor,
+		MultiSelect: m.isMultiSelectMode,
+		Empty:       empty,
 	}
+	list.Height = transactionListRows(m.windowHeight, m.isMultiSelectMode, sc)
+	sc.Body = list.render()
+	return sc.render()
+}
 
-	endIndex := startIndex + availableHeight
-	if endIndex > len(m.filteredTransactions) {
-		endIndex = len(m.filteredTransactions)
+func (m model) transactionRows(txs []types.Transaction) []txRow {
+	rows := make([]txRow, 0, len(txs))
+	for _, t := range txs {
+		rows = append(rows, txRow{
+			Date:        formatDateForDisplay(t.Date.Format("2006-01-02")),
+			Description: t.Description,
+			Amount:      t.Amount,
+			Category:    m.getCategoryDisplayName(t.CategoryId),
+			Type:        t.TransactionType,
+			Selected:    m.selectedTxIds[t.Id],
+		})
 	}
+	return rows
+}
 
-	// Render visible transactions with selection indicators
-	for i := startIndex; i < endIndex; i++ {
-		t := m.filteredTransactions[i]
-		prefix := " "
-
-		if m.isMultiSelectMode {
-			if m.selectedTxIds[t.Id] {
-				prefix = "✓"
-			} else {
-				prefix = " "
-			}
-
-			if i == m.filteredListIndex {
-				prefix += ">"
-			} else {
-				prefix += " "
-			}
-		} else if i == m.filteredListIndex {
-			prefix = ">"
-		}
-
-		// Format transaction data with aligned columns
-		description := t.Description
-		if len(description) > 40 {
-			description = description[:37] + "..."
-		}
-
-		categoryName := m.getCategoryDisplayName(t.CategoryId)
-		if len(categoryName) > 20 {
-			categoryName = categoryName[:17] + "..."
-		}
-
-		transactionType := t.TransactionType
-		if len(transactionType) > 15 {
-			transactionType = transactionType[:12] + "..."
-		}
-
-		s += enumeratorStyle.Render(prefix) + fmt.Sprintf("%-12s | %-40s | %12.2f | %-20s | %-15s\n",
-			formatDateForDisplay(t.Date.Format("2006-01-02")),
-			description,
-			t.Amount,
-			categoryName,
-			transactionType)
-	}
-
-	// Fill remaining space if needed
-	for i := endIndex - startIndex; i < availableHeight; i++ {
-		s += "\n"
-	}
-
-	if len(m.filteredTransactions) == 0 {
-		s += faintStyle.Render("No transactions found for this statement.")
-	} else {
-		scrollInfo := ""
-		if len(m.filteredTransactions) > availableHeight {
-			scrollInfo = fmt.Sprintf(" (%d/%d)", m.filteredListIndex+1, len(m.filteredTransactions))
-		}
-
-		// Updated help text based on mode
-		if m.isMultiSelectMode {
-			s += faintStyle.Render("Enter: Toggle Selection | e: Edit Selected | m: Exit Multi-Select | Esc: Back" + scrollInfo)
-		} else {
-			s += faintStyle.Render("Up/Down: Navigate | e: Edit | m: Multi-Select | d: Delete | Esc: Back" + scrollInfo)
+func (m model) transactionListHints(backLabel string) []hint {
+	if m.isMultiSelectMode {
+		return []hint{
+			{Key: "Enter", Label: "Toggle Selection"},
+			{Key: "e", Label: "Edit Selected"},
+			{Key: "m", Label: "Exit Multi-Select"},
+			{Key: "Esc", Label: backLabel},
 		}
 	}
+	return []hint{
+		{Key: "Up/Down", Label: "Navigate"},
+		{Key: "e", Label: "Edit"},
+		{Key: "m", Label: "Multi-Select"},
+		{Key: "d", Label: "Delete"},
+		{Key: "Esc", Label: backLabel},
+	}
+}
 
-	return s
+func (m model) deletePromptBanner() string {
+	return warningStyle.Render(fmt.Sprintf("Delete transaction: %s ($%s)? (y/n/Esc)", truncateText(m.deleteTransactionDesc, 30), m.deleteTransactionAmount))
 }
 
 // Template field styling and error rendering functions

@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
 
 type menuItem struct {
-	Key   string
-	Label string
+	Key    string
+	Label  string
+	Action func(model) (tea.Model, tea.Cmd)
 }
 
 type menuLayout int
@@ -50,17 +52,17 @@ func (d menuDisplay) render() string {
 }
 
 var mainMenuItems = []menuItem{
-	{Key: "b", Label: "Bank Statement Management"},
-	{Key: "a", Label: "Analytics"},
-	{Key: "r", Label: "Settings"},
-	{Key: "q", Label: "Quit"},
+	{Key: "b", Label: "Bank Statement Management", Action: openBankStatementMenu},
+	{Key: "a", Label: "Analytics", Action: openAnalytics},
+	{Key: "r", Label: "Settings", Action: openBackupView},
+	{Key: "q", Label: "Quit", Action: quitApp},
 }
 
 var bankStatementMenuItems = []menuItem{
-	{Key: "i", Label: "Import Bank Statement"},
-	{Key: "b", Label: "Manage Bank Statements"},
-	{Key: "c", Label: "Manage Categories"},
-	{Key: "t", Label: "Manage All Transactions"},
+	{Key: "i", Label: "Import Bank Statement", Action: openStatementImport},
+	{Key: "b", Label: "Manage Bank Statements", Action: openStatementList},
+	{Key: "c", Label: "Manage Categories", Action: openCategoryList},
+	{Key: "t", Label: "Manage All Transactions", Action: openAllTransactions},
 }
 
 var snapshotOptionItems = []menuItem{

@@ -67,6 +67,10 @@ Upload bank statements, organize transactions and generate spending summaries th
 
 Stored within the home directory under ./tui-sweet/finances-wrapped. Import CSV files from any location with the import tool after creating a CSV profile. Choose a location to save backups if you'd like to save snapshot of your app-data.
 
+# Formatting Note
+
+`gofmt -l` lists most files in `internal/ui` because they are committed with CRLF line endings, and gofmt expects LF. With line endings normalised to LF, those files pass gofmt. Don't reformat them to LF piecemeal; if the line endings are converted, do it across the whole repository in one change.
+
 # Build Dev
 
 go build .
