@@ -73,9 +73,9 @@ Stored within the home directory under ./tui-sweet/finances-wrapped. Import CSV 
 
 # Screen Migration Remaining Work
 
-Every view is meant to render through the shared `screen` frame (`internal/ui/screen.go`), with `menuDisplay` for key-driven menus. Done so far: main menu, bank statement menu, backup menu, all transactions, statement transactions, undo confirm, bank statement manage, and the snapshot views. Still to do:
+Every view is meant to render through the shared `screen` frame (`internal/ui/screen.go`), with `menuDisplay` for key-driven menus. Done so far: main menu, bank statement menu, backup menu, all transactions, statement transactions, bank statement list, undo confirm, bank statement manage, and the snapshot views. Transaction and bank statement tables use the shared `tableDisplay` (`internal/ui/table_display.go`). Still to do:
 
-- **TableDisplay**: generalise `transactionList` (`internal/ui/transaction_list.go`) for bank statement list (`renderBankStatementListView`) and category list (`renderCategoryListView`, `renderCategoryItem`, `renderHierarchicalCategoryItem`).
+- **Category list**: done. It uses `screen` and `tableDisplay` with Category and Parent columns, listed in hierarchical order. The hierarchy indent and icons were removed. Still open: restoring a visual cue for nesting, if wanted, and the colour badge, which was dropped with the icons.
 - **FormDisplay** (deferred): design field rows, two-phase edit state, validation errors and hints. Then move edit (`renderNormalEditView`), split (`renderSplitView`), bulk edit (`renderBulk*`), category create/edit (`renderCategoryEditView`, `renderCategoryCreateView`, `renderParentCategorySelection`), and CSV template create/edit onto it.
 - **Specials**: analytics dashboard (`renderAnalyticsView`), file picker, and statement overlap views. These don't fit the table or menu shapes.
 - **Verification**: add a test that `View()` starts with "Finances Wrapped" for each state, and check layouts in the running TUI.

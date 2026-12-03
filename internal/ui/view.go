@@ -1028,54 +1028,78 @@ func (m model) getCategoryFieldStyle(fieldType uint, isEditing bool) lipgloss.St
 
 // renderCategoryListView renders the main category list view with enhanced styling
 func (m model) renderCategoryListView() string {
-	s := categoryHeaderStyle.Render("📂 Category Management") + "\n\n"
-
-	// Show status notification with appropriate styling
+	sc := screen{Title: "Category Management"}
 	if m.categoryMessage != "" {
-		s += m.renderCategoryNotification(m.categoryMessage) + "\n\n"
+		sc.Notice = categoryNotice(m.categoryMessage)
+	}
+	sc.Hints = []hint{
+		{Key: "Up/Down", Label: "Navigate"},
+		{Key: "n", Label: "New"},
+		{Key: "e", Label: "Edit"},
+		{Key: "d", Label: "Delete"},
+		{Key: "Esc", Label: "Menu"},
 	}
 
+	t := tableDisplay{
+		Columns: categoryColumns,
+		Empty:   "No categories found. Press 'n' to create your first category.",
+	}
 	if len(m.categories) == 0 {
-		emptyMsg := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("244")).
-			Italic(true).
-			Align(lipgloss.Center).
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("240")).
-			Padding(2, 4).
-			Render("📝 No categories found\n\nPress 'n' to create your first category")
-		s += emptyMsg + "\n\n"
-	} else {
-		// Category count and stats
-		topLevelCount := 0
-		childCount := 0
-		for _, cat := range m.categories {
-			if cat.ParentId == nil {
-				topLevelCount++
-			} else {
-				childCount++
+		return m.renderTableScreen(sc, t)
+	}
+
+	topLevelCount := 0
+	for _, cat := range m.categories {
+		if cat.ParentId == nil {
+			topLevelCount++
+		}
+	}
+	sc.Banner = faintStyle.Render(fmt.Sprintf("Total Categories: %d (%d top-level, %d subcategories)",
+		len(m.categories), topLevelCount, len(m.categories)-topLevelCount))
+
+	// Rows follow the hierarchical order that cursor navigation uses.
+	selectedId := int64(-1)
+	if m.selectedCategoryIdx >= 0 && m.selectedCategoryIdx < len(m.categories) {
+		selectedId = m.categories[m.selectedCategoryIdx].Id
+	}
+	for _, item := range m.getHierarchicalCategoryList() {
+		if item.category.Id == selectedId {
+			t.Cursor = len(t.Rows)
+			sc.Banner += "\n" + formLabelStyle.Render("Selected:") + " " + item.category.DisplayName
+		}
+		t.Rows = append(t.Rows, m.categoryRow(item.category))
+	}
+	return m.renderTableScreen(sc, t)
+}
+
+var categoryColumns = []tableColumn{
+	{Title: "Category", Width: 30},
+	{Title: "Parent", Width: 30},
+}
+
+// categoryRow formats a category as a table row, showing its parent's name or "-" for top-level categories.
+func (m model) categoryRow(cat types.Category) tableRow {
+	parent := "-"
+	if cat.ParentId != nil {
+		for _, c := range m.categories {
+			if c.Id == *cat.ParentId {
+				parent = c.DisplayName
 			}
 		}
-		statsText := fmt.Sprintf("📊 %d categories (%d top-level, %d subcategories)",
-			len(m.categories), topLevelCount, childCount)
-		s += faintStyle.Render(statsText) + "\n\n"
-
-		// Categories list with hierarchical styling
-		hierarchicalCategories := m.getHierarchicalCategoryList()
-		for _, categoryItem := range hierarchicalCategories {
-			isSelected := m.categories[m.selectedCategoryIdx].Id == categoryItem.category.Id
-			s += m.renderHierarchicalCategoryItem(categoryItem, isSelected) + "\n"
-		}
 	}
+	return tableRow{Cells: []tableCell{{Text: cat.DisplayName}, {Text: parent}}}
+}
 
-	// Enhanced help text with icons
-	helpText := "⌨️  Navigation: " + lipgloss.NewStyle().Foreground(lipgloss.Color("99")).Render("↑↓") + " Navigate | " +
-		lipgloss.NewStyle().Foreground(lipgloss.Color("46")).Render("n") + " New | " +
-		lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Render("e") + " Edit | " +
-		lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("d") + " Delete | " +
-		lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Render("Esc") + " Menu"
-	s += "\n" + helpTextStyle.Render(helpText)
-	return s
+// categoryNotice maps a category status message to a screen notice.
+func categoryNotice(message string) notice {
+	switch {
+	case strings.Contains(message, "successfully") || strings.Contains(message, "created") || strings.Contains(message, "updated"):
+		return notice{Text: message, Kind: noticeSuccess}
+	case strings.Contains(message, "Error") || strings.Contains(message, "error") || strings.Contains(message, "Cannot"):
+		return notice{Text: message, Kind: noticeError}
+	default:
+		return notice{Text: message, Kind: noticeWarning}
+	}
 }
 
 // renderCategoryEditView renders the category editing form with enhanced styling
@@ -1252,138 +1276,6 @@ func (m model) renderCategoryNotification(message string) string {
 		return statusIconStyle.Foreground(lipgloss.Color("33")).Render("ℹ️") +
 			lipgloss.NewStyle().Foreground(lipgloss.Color("33")).Render(message)
 	}
-}
-
-// renderCategoryItem renders a single category item with enhanced styling
-func (m model) renderCategoryItem(category types.Category, index int, isSelected bool) string {
-	var parts []string
-
-	// Hierarchy indicator
-	hierarchyIcon := ""
-	indent := ""
-	if category.ParentId != nil {
-		hierarchyIcon = categoryHierarchyStyle.Render("├─")
-		indent = "   "
-	} else {
-		hierarchyIcon = categoryHierarchyStyle.Render("📁")
-	}
-
-	// Selection indicator
-	selector := "   "
-	if isSelected {
-		selector = categorySelectedStyle.Render(" ▶ ")
-	}
-
-	// Category ID (right-aligned in fixed width)
-	idDisplay := categoryIdStyle.Render(fmt.Sprintf("%3d", category.Id))
-
-	// Color badge if color is set
-	colorBadge := ""
-	if category.Color != "" {
-		// Parse hex color for display
-		if strings.HasPrefix(category.Color, "#") && len(category.Color) == 7 {
-			colorBadge = categoryColorBadge.
-				Background(lipgloss.Color(category.Color[1:])).
-				Foreground(lipgloss.Color("15")).
-				Render("●")
-		} else {
-			colorBadge = categoryColorBadge.
-				Foreground(lipgloss.Color("244")).
-				Render(fmt.Sprintf("[%s]", category.Color))
-		}
-	}
-
-	// Category name with appropriate styling
-	nameStyle := lipgloss.NewStyle()
-	if isSelected {
-		nameStyle = nameStyle.Bold(true).Foreground(lipgloss.Color("15"))
-	} else if category.ParentId != nil {
-		nameStyle = categoryParentStyle
-	}
-
-	categoryName := nameStyle.Render(category.DisplayName)
-
-	// Combine all parts
-	parts = append(parts, indent+hierarchyIcon, selector, idDisplay, colorBadge, categoryName)
-
-	line := strings.Join(parts, " ")
-
-	// Apply selection styling to entire line if selected
-	if isSelected {
-		return categorySelectedStyle.Width(60).Render(line)
-	}
-
-	return line
-}
-
-// renderHierarchicalCategoryItem renders a category item with proper hierarchical indentation
-func (m model) renderHierarchicalCategoryItem(item hierarchicalCategoryItem, isSelected bool) string {
-	var parts []string
-	category := item.category
-
-	// Calculate indentation based on level
-	baseIndent := strings.Repeat("  ", item.level)
-	hierarchyIcon := ""
-
-	if item.level == 0 {
-		// Top-level category
-		hierarchyIcon = categoryHierarchyStyle.Render("📁")
-	} else {
-		// Subcategory - use different icons based on level
-		if item.level == 1 {
-			hierarchyIcon = categoryHierarchyStyle.Render("├─")
-		} else {
-			// Deeper nesting
-			hierarchyIcon = categoryHierarchyStyle.Render("  └─")
-		}
-	}
-
-	// Selection indicator
-	selector := "   "
-	if isSelected {
-		selector = categorySelectedStyle.Render(" ▶ ")
-	}
-
-	// Category ID (right-aligned in fixed width)
-	idDisplay := categoryIdStyle.Render(fmt.Sprintf("%3d", category.Id))
-
-	// Color badge if color is set
-	colorBadge := ""
-	if category.Color != "" {
-		// Parse hex color for display
-		if strings.HasPrefix(category.Color, "#") && len(category.Color) == 7 {
-			colorBadge = categoryColorBadge.
-				Background(lipgloss.Color(category.Color[1:])).
-				Foreground(lipgloss.Color("15")).
-				Render("●")
-		} else {
-			colorBadge = categoryColorBadge.
-				Foreground(lipgloss.Color("244")).
-				Render(fmt.Sprintf("[%s]", category.Color))
-		}
-	}
-
-	// Category name with appropriate styling
-	nameStyle := lipgloss.NewStyle()
-	if isSelected {
-		nameStyle = nameStyle.Bold(true).Foreground(lipgloss.Color("15"))
-	} else if item.level > 0 {
-		nameStyle = categoryParentStyle
-	}
-
-	categoryName := nameStyle.Render(category.DisplayName)
-
-	// Combine all parts with proper indentation
-	parts = append(parts, baseIndent+hierarchyIcon, selector, idDisplay, colorBadge, categoryName)
-
-	line := strings.Join(parts, " ")
-
-	// Apply selection styling to entire line if selected
-	if isSelected {
-		return categorySelectedStyle.Width(60 + len(baseIndent)).Render(line)
-	}
-
-	return line
 }
 
 // categoryFormField represents a form field for category editing
@@ -1684,99 +1576,85 @@ func (m model) renderUndoConfirmView() string {
 
 // renderBankStatementListView renders the main bank statement management list
 func (m model) renderBankStatementListView() string {
-	s := headerStyle.Render("Bank Statement Management") + "\n\n"
-
 	statements := m.store.Statements.GetStatementHistory()
 
+	sc := screen{Title: "Bank Statement Management"}
 	if len(statements) == 0 {
-		s += faintStyle.Render("No bank statements imported yet.\n\n")
-		s += faintStyle.Render("Get started by importing your first bank statement.\n")
-		s += faintStyle.Render("i: Import Bank Statement | Esc: Menu")
-		return s
+		sc.Hints = []hint{
+			{Key: "i", Label: "Import Bank Statement"},
+			{Key: "Esc", Label: "Menu"},
+		}
+		return m.renderTableScreen(sc, tableDisplay{
+			Columns: bankStatementColumns,
+			Empty:   "No bank statements imported yet. Import your first bank statement to get started.",
+		})
 	}
 
-	// Add summary header
-	s += faintStyle.Render(fmt.Sprintf("Total Statements: %d", len(statements))) + "\n\n"
-
-	// Add column headers
-	s += headerStyle.Render("Filename") + " | " +
-		headerStyle.Render("Period") + " | " +
-		headerStyle.Render("Imported") + " | " +
-		headerStyle.Render("Txns") + " | " +
-		headerStyle.Render("Status") + "\n\n"
-
-	// Show statements with enhanced formatting and status indicators
-	for i, stmt := range statements {
-		prefix := "  "
-		style := lipgloss.NewStyle()
-
-		if i == m.bankStatementListIndex {
-			prefix = "▶ "
-			style = style.Bold(true)
-		}
-
-		// Status indicator with color and symbols
-		statusStyle := successStyle
-		statusSymbol := "✓"
-		statusText := stmt.Status
-
-		switch stmt.Status {
-		case "completed":
-			statusSymbol = "✓"
-			statusStyle = successStyle
-		case "failed":
-			statusSymbol = "✗"
-			statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
-		case "undone":
-			statusSymbol = "↶"
-			statusStyle = faintStyle
-			statusText = "undone"
-		case "override":
-			statusSymbol = "⚠"
-			statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
-		}
-
-		// Format each line with consistent spacing
-		filename := stmt.Filename
-		if len(filename) > 25 {
-			filename = filename[:22] + "..."
-		}
-
-		dateRange := fmt.Sprintf("%s - %s", formatDateForDisplay(stmt.PeriodStart.Format("2006-01-02")), formatDateForDisplay(stmt.PeriodEnd.Format("2006-01-02")))
-		txCount := fmt.Sprintf("%d txns", stmt.TxCount)
-
-		// Format import date compactly
-		importDate := formatTimestampForDisplay(stmt.ImportDate.Format(time.RFC3339))
-
-		line := style.Render(prefix +
-			fmt.Sprintf("%-28s", filename) + " | " +
-			fmt.Sprintf("%-23s", dateRange) + " | " +
-			fmt.Sprintf("%-8s", importDate) + " | " +
-			fmt.Sprintf("%-8s", txCount) + " | " +
-			statusStyle.Render(statusSymbol+" "+statusText))
-
-		s += line + "\n"
-	}
-
-	s += "\n"
-
-	// Show current statement details if selected
-	if len(statements) > 0 && m.bankStatementListIndex >= 0 && m.bankStatementListIndex < len(statements) {
+	sc.Banner = faintStyle.Render(fmt.Sprintf("Total Statements: %d", len(statements)))
+	if m.bankStatementListIndex >= 0 && m.bankStatementListIndex < len(statements) {
 		stmt := statements[m.bankStatementListIndex]
-		s += formLabelStyle.Render("Selected:") + " " + stmt.Filename + "\n"
+		sc.Banner += "\n" + formLabelStyle.Render("Selected:") + " " + stmt.Filename
 		if stmt.ErrorLog != "" {
-			s += formLabelStyle.Render("Error:") + " " +
-				lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(stmt.ErrorLog) + "\n"
+			sc.Banner += "\n" + formLabelStyle.Render("Error:") + " " +
+				lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(stmt.ErrorLog)
 		}
-		s += "\n"
 	}
-
 	if m.bankStatementListMessage != "" {
-		s += successStyle.Render(m.bankStatementListMessage) + "\n\n"
+		sc.Notice = notice{Text: m.bankStatementListMessage, Kind: noticeSuccess}
+	}
+	sc.Hints = []hint{
+		{Key: "Up/Down", Label: "Navigate"},
+		{Key: "Enter", Label: "Manage"},
+		{Key: "u", Label: "Quick Undo"},
+		{Key: "i", Label: "Import New"},
+		{Key: "Esc", Label: "Menu"},
 	}
 
-	s += faintStyle.Render("Up/Down: Navigate | Enter: Manage | u: Quick Undo | i: Import New | Esc: Menu")
-	return s
+	rows := make([]tableRow, 0, len(statements))
+	for _, stmt := range statements {
+		rows = append(rows, bankStatementRow(stmt))
+	}
+	return m.renderTableScreen(sc, tableDisplay{
+		Columns: bankStatementColumns,
+		Rows:    rows,
+		Cursor:  m.bankStatementListIndex,
+	})
+}
+
+var bankStatementColumns = []tableColumn{
+	{Title: "Filename", Width: 28},
+	{Title: "Period", Width: 23},
+	{Title: "Imported", Width: 12},
+	{Title: "Txns", Width: 10},
+	{Title: "Status", Width: 15},
+}
+
+// bankStatementRow formats a statement as a table row, with a status symbol and colour.
+func bankStatementRow(stmt types.BankStatement) tableRow {
+	statusStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("46"))
+	statusSymbol := "✓"
+	statusText := stmt.Status
+
+	switch stmt.Status {
+	case "failed":
+		statusSymbol = "✗"
+		statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+	case "undone":
+		statusSymbol = "↶"
+		statusStyle = faintStyle
+		statusText = "undone"
+	case "override":
+		statusSymbol = "⚠"
+		statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
+	}
+
+	return tableRow{Cells: []tableCell{
+		{Text: stmt.Filename},
+		{Text: fmt.Sprintf("%s - %s", formatDateForDisplay(stmt.PeriodStart.Format("2006-01-02")), formatDateForDisplay(stmt.PeriodEnd.Format("2006-01-02")))},
+		{Text: formatTimestampForDisplay(stmt.ImportDate.Format(time.RFC3339))},
+		{Text: fmt.Sprintf("%d txns", stmt.TxCount)},
+		{Text: statusSymbol + " " + statusText, Style: statusStyle},
+	}}
 }
 
 // renderBankStatementManageView renders the individual statement management view
@@ -1871,29 +1749,45 @@ func (m model) renderStatementTransactionListView() string {
 	return m.renderTransactionScreen(sc, m.filteredTransactions, m.filteredListIndex, "No transactions found for this statement.")
 }
 
+// transactionColumns is the column layout shared by every transaction table.
+var transactionColumns = []tableColumn{
+	{Title: "Date", Width: 12},
+	{Title: "Description", Width: 40},
+	{Title: "Amount", Width: 12, AlignRight: true},
+	{Title: "Category", Width: 20},
+	{Title: "Type", Width: 15},
+}
+
+// renderTableScreen sizes t to the window and returns sc with t as its body.
+func (m model) renderTableScreen(sc screen, t tableDisplay) string {
+	t.Height = tableHeight(m.windowHeight, t.MultiSelect, sc)
+	sc.Body = t.render()
+	return sc.render()
+}
+
 // renderTransactionScreen fills sc with a transaction table sized to the window and returns the page.
 func (m model) renderTransactionScreen(sc screen, txs []types.Transaction, cursor int, empty string) string {
-	list := transactionList{
+	return m.renderTableScreen(sc, tableDisplay{
+		Columns:     transactionColumns,
 		Rows:        m.transactionRows(txs),
 		Cursor:      cursor,
 		MultiSelect: m.isMultiSelectMode,
 		Empty:       empty,
-	}
-	list.Height = transactionListRows(m.windowHeight, m.isMultiSelectMode, sc)
-	sc.Body = list.render()
-	return sc.render()
+	})
 }
 
-func (m model) transactionRows(txs []types.Transaction) []txRow {
-	rows := make([]txRow, 0, len(txs))
+func (m model) transactionRows(txs []types.Transaction) []tableRow {
+	rows := make([]tableRow, 0, len(txs))
 	for _, t := range txs {
-		rows = append(rows, txRow{
-			Date:        formatDateForDisplay(t.Date.Format("2006-01-02")),
-			Description: t.Description,
-			Amount:      t.Amount,
-			Category:    m.getCategoryDisplayName(t.CategoryId),
-			Type:        t.TransactionType,
-			Selected:    m.selectedTxIds[t.Id],
+		rows = append(rows, tableRow{
+			Selected: m.selectedTxIds[t.Id],
+			Cells: []tableCell{
+				{Text: formatDateForDisplay(t.Date.Format("2006-01-02"))},
+				{Text: t.Description},
+				{Text: fmt.Sprintf("%.2f", t.Amount)},
+				{Text: m.getCategoryDisplayName(t.CategoryId)},
+				{Text: t.TransactionType},
+			},
 		})
 	}
 	return rows
