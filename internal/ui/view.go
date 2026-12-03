@@ -94,13 +94,11 @@ func (m model) View() string {
 
 	switch m.state {
 	case menuView:
-		s += headerStyle.Render("Manage Transactions ('t')") + "\n"
-		s += headerStyle.Render("Import Bank Statement ('i')") + "\n"
-		s += headerStyle.Render("Manage Bank Statements ('b')") + "\n"
-		s += headerStyle.Render("Manage Categories ('c')") + "\n"
-		s += headerStyle.Render("Analytics ('a')") + "\n"
-		s += headerStyle.Render("Settings ('r')") + "\n"
-		s += headerStyle.Render("Quit ('q')") + "\n"
+		s += menuDisplay{
+			Items:     mainMenuItems,
+			Layout:    menuLayoutLabelKey,
+			ItemStyle: headerStyle,
+		}.render()
 	case listView:
 		// view transactions in one large list
 		// headers stay along top with aligned columns
@@ -266,21 +264,23 @@ func (m model) View() string {
 		s += formLabelStyle.Render("Category Name:") + "\n" + displayStyle.Render(displayValue) + "\n\n"
 
 		s += faintStyle.Render("Up/Down: Navigate | Enter/Backspace: Edit | Ctrl+S: Save | Esc: Cancel")
+	case bankStatementMenuView:
+		s += menuDisplay{
+			Title:     "Bank Statement Management:",
+			Items:     bankStatementMenuItems,
+			Layout:    menuLayoutLabelKey,
+			ItemStyle: headerStyle,
+			Hints:     []hint{{Key: "Esc", Label: "Return to menu"}},
+		}.render()
 	case backupView:
-		s += headerStyle.Render("Snapshot Options:") + "\n\n"
-
-		s += faintStyle.Render("s: Save Snapshot") + "\n"
-		s += faintStyle.Render("l: Load Snapshot") + "\n\n"
-
-		if m.snapshotMessage != "" {
-			if strings.Contains(m.snapshotMessage, "successfully") {
-				s += successStyle.Render(m.snapshotMessage) + "\n\n"
-			} else {
-				s += warningStyle.Render(m.snapshotMessage) + "\n\n"
-			}
-		}
-
-		s += faintStyle.Render("Esc: Return to menu") + "\n\n"
+		s += menuDisplay{
+			Title:     "Snapshot Options:",
+			Items:     snapshotOptionItems,
+			Layout:    menuLayoutKeyLabel,
+			ItemStyle: faintStyle,
+			Notice:    snapshotNotice(m.snapshotMessage),
+			Hints:     []hint{{Key: "Esc", Label: "Return to menu"}},
+		}.render()
 	case filePickerView:
 		s += headerStyle.Render("Select CSV File") + "\n\n"
 		s += faintStyle.Render("Current Directory: "+m.currentDir) + "\n\n"

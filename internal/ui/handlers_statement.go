@@ -43,7 +43,7 @@ func (m model) handleBankStatementView(key string) (tea.Model, tea.Cmd) {
 		m.bankStatementListMessage = ""
 		m.isInBankStatementActions = false
 	case "esc":
-		m.state = menuView
+		m.state = bankStatementMenuView
 	}
 	return m, nil
 }
@@ -116,7 +116,7 @@ func (m model) handleBankStatementListView(key string) (tea.Model, tea.Cmd) {
 			}
 		}
 	case "esc":
-		m.state = menuView
+		m.state = bankStatementMenuView
 	}
 	return m, nil
 }

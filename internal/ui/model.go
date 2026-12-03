@@ -302,6 +302,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch m.state {
 		case menuView:
 			return m.handleMenuView(key)
+		case bankStatementMenuView:
+			return m.handleBankStatementMenuView(key)
 		case listView:
 			return m.handleListView(key)
 		case editView:

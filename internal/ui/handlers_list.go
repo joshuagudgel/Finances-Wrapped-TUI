@@ -91,7 +91,7 @@ func (m model) handleListView(key string) (tea.Model, tea.Cmd) {
 		if m.isMultiSelectMode {
 			return m.exitMultiSelectMode()
 		}
-		m.state = menuView
+		m.state = bankStatementMenuView
 	}
 	return m, nil
 }

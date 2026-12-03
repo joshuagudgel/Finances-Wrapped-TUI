@@ -39,7 +39,7 @@ func (m model) handleCategoryListView(key string) (tea.Model, tea.Cmd) {
 		// Delete selected category
 		return m, m.deleteCategoryWithValidation()
 	case "q", "esc":
-		m.state = menuView
+		m.state = bankStatementMenuView
 	}
 	return m, nil
 }
@@ -105,7 +105,7 @@ func (m model) handleCategoryView(key string) (tea.Model, tea.Cmd) {
 		m.categoryMessage = ""
 		return m, m.loadCategories()
 	case "esc":
-		m.state = menuView
+		m.state = bankStatementMenuView
 	}
 	return m, nil
 }

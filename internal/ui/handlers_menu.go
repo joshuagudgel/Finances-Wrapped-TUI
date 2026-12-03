@@ -5,17 +5,28 @@ import tea "github.com/charmbracelet/bubbletea"
 // Menu view handler
 func (m model) handleMenuView(key string) (tea.Model, tea.Cmd) {
 	switch key {
-	case "t":
-		m.state = listView
+	case "b":
+		m.state = bankStatementMenuView
 	case "r":
 		m.state = backupView
 		m.backupMessage = ""
+	case "a":
+		m.state = analyticsView
+		m.analyticsMessage = ""
+		return m.initAnalytics()
+	case "q":
+		return m, tea.Quit
+	}
+	return m, nil
+}
+
+// Bank statement management submenu handler
+func (m model) handleBankStatementMenuView(key string) (tea.Model, tea.Cmd) {
+	switch key {
 	case "i":
-		// Quick import path
 		m.state = bankStatementView
 		m.statementMessage = ""
 	case "b":
-		// Bank statement management path
 		m.state = bankStatementListView
 		m.bankStatementListIndex = 0
 		m.bankStatementListMessage = ""
@@ -25,12 +36,10 @@ func (m model) handleMenuView(key string) (tea.Model, tea.Cmd) {
 		m.categoryMessage = ""
 		m.selectedCategoryIdx = 0
 		return m, m.loadCategories()
-	case "a":
-		m.state = analyticsView
-		m.analyticsMessage = ""
-		return m.initAnalytics()
-	case "q":
-		return m, tea.Quit
+	case "t":
+		m.state = listView
+	case "esc":
+		m.state = menuView
 	}
 	return m, nil
 }

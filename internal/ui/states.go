@@ -28,6 +28,7 @@ const (
 	snapshotNameInputView             = 23
 	snapshotSavePickerView            = 24
 	snapshotLoadPickerView            = 25
+	bankStatementMenuView             = 26
 )
 
 // Edit field constants
