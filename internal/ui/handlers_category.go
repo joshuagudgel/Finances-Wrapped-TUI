@@ -8,6 +8,12 @@ import (
 
 // Phase 3: Enhanced Category Management Handlers
 
+// setCategoryMessage sets the category status message and the kind used to style it.
+func (m *model) setCategoryMessage(text string, kind noticeKind) {
+	m.categoryMessage = text
+	m.categoryMessageKind = kind
+}
+
 // handleCategoryListView handles the main category list view
 func (m model) handleCategoryListView(key string) (tea.Model, tea.Cmd) {
 	switch key {

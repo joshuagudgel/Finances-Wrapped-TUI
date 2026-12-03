@@ -23,6 +23,15 @@ type formField struct {
 	Selected     int // index into Options that is highlighted
 	Error        string // shown below the field, and draws the error border
 	Help         string
+	Swatch       string // hex colour shown as a dot after the value
+}
+
+// saveHint is the Ctrl+S hint shared by all forms. It warns when validation is blocking the save.
+func saveHint(blocked bool) hint {
+	if blocked {
+		return hint{Key: "Ctrl+S", Label: "Save (fix errors first)"}
+	}
+	return hint{Key: "Ctrl+S", Label: "Save"}
 }
 
 // formSection groups related fields under an optional title.
@@ -65,7 +74,11 @@ func (f formField) render() string {
 
 	var s string
 	s += formLabelStyle.Render(f.Label) + "\n"
-	s += style.Render(f.displayValue()) + "\n"
+	s += style.Render(f.displayValue())
+	if f.Swatch != "" {
+		s += " " + lipgloss.NewStyle().Background(lipgloss.Color(f.Swatch)).Foreground(lipgloss.Color("15")).Render("●")
+	}
+	s += "\n"
 	if f.Error != "" {
 		s += faintStyle.Render("  ⚠ "+f.Error) + "\n"
 	}

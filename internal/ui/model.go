@@ -78,7 +78,7 @@ type model struct {
 	categoryIndex    int
 	selectedCategory string
 	categoryMessage  string
-
+	categoryMessageKind noticeKind
 	// Category editing state
 	isEditingCategoryName  bool
 	editingCategoryNameStr string
@@ -706,7 +706,7 @@ func (m *model) initCategoryFields() {
 func (m *model) loadCategories() tea.Cmd {
 	categories, err := m.store.Categories.GetCategories()
 	if err != nil {
-		m.categoryMessage = "Error loading categories: " + err.Error()
+		m.setCategoryMessage("Error loading categories: "+err.Error(), noticeError)
 	} else {
 		m.categories = categories
 		m.categoryMessage = ""
@@ -881,7 +881,7 @@ func (m *model) saveCategoryAndReturn() (tea.Model, tea.Cmd) {
 	// Validate before saving
 	m.validateCurrentCategory()
 	if m.hasValidationErrors {
-		m.categoryMessage = "Please fix validation errors before saving"
+		m.setCategoryMessage("Please fix validation errors before saving", noticeError)
 		return m, nil
 	}
 
@@ -890,17 +890,17 @@ func (m *model) saveCategoryAndReturn() (tea.Model, tea.Cmd) {
 		// Create new category
 		err = m.store.Categories.CreateCategoryFull(&m.editingCategory)
 		if err != nil {
-			m.categoryMessage = "Error creating category: " + err.Error()
+			m.setCategoryMessage("Error creating category: "+err.Error(), noticeError)
 		} else {
-			m.categoryMessage = "Category created successfully"
+			m.setCategoryMessage("Category created successfully", noticeSuccess)
 		}
 	} else {
 		// Update existing category
 		err = m.store.Categories.UpdateCategory(&m.editingCategory)
 		if err != nil {
-			m.categoryMessage = "Error updating category: " + err.Error()
+			m.setCategoryMessage("Error updating category: "+err.Error(), noticeError)
 		} else {
-			m.categoryMessage = "Category updated successfully"
+			m.setCategoryMessage("Category updated successfully", noticeSuccess)
 		}
 	}
 
@@ -911,7 +911,7 @@ func (m *model) saveCategoryAndReturn() (tea.Model, tea.Cmd) {
 // deleteCategoryWithValidation deletes category with safety checks
 func (m *model) deleteCategoryWithValidation() tea.Cmd {
 	if m.selectedCategoryIdx < 0 || m.selectedCategoryIdx >= len(m.categories) {
-		m.categoryMessage = "No category selected for deletion"
+		m.setCategoryMessage("No category selected for deletion", noticeWarning)
 		return nil
 	}
 
@@ -920,16 +920,16 @@ func (m *model) deleteCategoryWithValidation() tea.Cmd {
 	// Check if category can be deleted
 	err := m.store.Categories.ValidateCategoryForDeletion(categoryToDelete.Id)
 	if err != nil {
-		m.categoryMessage = "Cannot delete category: " + err.Error()
+		m.setCategoryMessage("Cannot delete category: "+err.Error(), noticeError)
 		return nil
 	}
 
 	// Perform deletion
 	err = m.store.Categories.DeleteCategory(categoryToDelete.Id)
 	if err != nil {
-		m.categoryMessage = "Error deleting category: " + err.Error()
+		m.setCategoryMessage("Error deleting category: "+err.Error(), noticeError)
 	} else {
-		m.categoryMessage = fmt.Sprintf("Category '%s' deleted successfully", categoryToDelete.DisplayName)
+		m.setCategoryMessage(fmt.Sprintf("Category '%s' deleted successfully", categoryToDelete.DisplayName), noticeSuccess)
 		// Adjust selection if needed
 		if m.selectedCategoryIdx >= len(m.categories)-1 {
 			m.selectedCategoryIdx = len(m.categories) - 2

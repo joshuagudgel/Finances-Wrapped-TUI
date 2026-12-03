@@ -17,6 +17,15 @@ func TestFormFieldShowsErrorLine(t *testing.T) {
 	}
 }
 
+func TestFormFieldShowsSwatchDot(t *testing.T) {
+	if out := (formField{Label: "Color Code:", Value: "#FF5733", Swatch: "#FF5733"}).render(); !strings.Contains(out, "●") {
+		t.Errorf("expected swatch dot when Swatch is set, got:\n%s", out)
+	}
+	if out := (formField{Label: "Color Code:", Value: "#FF5733"}).render(); strings.Contains(out, "●") {
+		t.Errorf("did not expect swatch dot without Swatch, got:\n%s", out)
+	}
+}
+
 func TestFormFieldDropdownWindowFollowsSelection(t *testing.T) {
 	var options []string
 	for i := 0; i < 12; i++ {

@@ -211,13 +211,12 @@ func (m model) View() string {
 			Hints: []hint{
 				{Key: "Up/Down", Label: "Navigate"},
 				{Key: "Enter/Backspace", Label: "Edit"},
-				{Key: "Ctrl+S", Label: "Save"},
+				saveHint(m.templateValidationErrors),
 				{Key: "Esc", Label: "Cancel"},
 			},
 		}
 		if m.templateValidationNotification != "" {
-			sc.Banner = lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Background(lipgloss.Color("0")).
-				Padding(0, 1).Render(m.templateValidationNotification)
+			sc.Banner = warningStyle.Render(m.templateValidationNotification)
 		}
 		if m.createMessage != "" {
 			sc.Notice = notice{Text: m.createMessage, Kind: noticeError}
@@ -403,8 +402,8 @@ func (m model) renderBulkEditView() string {
 		Title: fmt.Sprintf("Bulk Edit %d Transactions", len(m.selectedTxIds)),
 		Hints: []hint{
 			{Key: "Up/Down", Label: "Navigate"},
-			{Key: "Enter", Label: "Edit"},
-			{Key: "Ctrl+S", Label: m.bulkApplyHint()},
+			{Key: "Enter/Backspace", Label: "Edit"},
+			saveHint(m.hasValidationErrors),
 			{Key: "Esc", Label: "Cancel"},
 		},
 	}
@@ -419,13 +418,6 @@ func (m model) renderBulkEditView() string {
 		typeField,
 	}}}}.render()
 	return sc.render()
-}
-
-func (m model) bulkApplyHint() string {
-	if m.hasValidationErrors {
-		return "Apply (fix errors first)"
-	}
-	return "Apply Changes"
 }
 
 // bulkTextField builds a free-text bulk field, showing the placeholder until a value is entered.
@@ -461,20 +453,17 @@ func (m model) renderSplitView() string {
 		remainingDisplay = "✓ Balanced"
 	}
 
-	saveHint := "Save Split"
-	if m.hasValidationErrors {
-		saveHint = "Save (fix errors first)"
-	}
-
 	sc := screen{
 		Title: fmt.Sprintf("Split Transaction: %s", amountDisplay),
 		Hints: []hint{
 			{Key: "Up/Down", Label: "Navigate"},
-			{Key: "Enter", Label: "Edit Field"},
-			{Key: "Ctrl+S", Label: saveHint},
-			{Key: "Esc", Label: "Cancel Split"},
+			{Key: "Enter/Backspace", Label: "Edit"},
+			saveHint(m.hasValidationErrors),
+			{Key: "Esc", Label: "Cancel"},
 		},
-		Notice: splitNotice(m.splitMessage),
+	}
+	if m.splitMessage != "" {
+		sc.Notice = notice{Text: m.splitMessage, Kind: noticeError}
 	}
 	if m.validationNotification != "" {
 		sc.Banner = warningStyle.Render(m.validationNotification)
@@ -487,18 +476,6 @@ func (m model) renderSplitView() string {
 		Footer: faintStyle.Render(remainingDisplay),
 	}.render()
 	return sc.render()
-}
-
-// splitNotice styles the split status message as an error when it reports one.
-func splitNotice(msg string) notice {
-	if msg == "" {
-		return notice{}
-	}
-	kind := noticeSuccess
-	if strings.Contains(msg, "Error") {
-		kind = noticeError
-	}
-	return notice{Text: msg, Kind: kind}
 }
 
 // splitFormFields builds the amount, description and category fields for one split.
@@ -607,17 +584,12 @@ func (m model) renderNormalEditView() string {
 		categoryField.Options, categoryField.Selected = m.categoryOptionNames()
 	}
 
-	saveHint := "Save Transaction"
-	if m.hasValidationErrors {
-		saveHint = "Save (fix errors first)"
-	}
-
 	sc := screen{
 		Title: "Edit Transaction",
 		Hints: []hint{
 			{Key: "Up/Down", Label: "Navigate"},
-			{Key: "Enter", Label: "Edit Field"},
-			{Key: "Ctrl+S", Label: saveHint},
+			{Key: "Enter/Backspace", Label: "Edit"},
+			saveHint(m.hasValidationErrors),
 			{Key: "s", Label: "Split"},
 			{Key: "Esc", Label: "Cancel"},
 		},
@@ -669,7 +641,7 @@ func (m model) categoryOptionNames() ([]string, int) {
 func (m model) renderCategoryListView() string {
 	sc := screen{Title: "Category Management"}
 	if m.categoryMessage != "" {
-		sc.Notice = categoryNotice(m.categoryMessage)
+		sc.Notice = notice{Text: m.categoryMessage, Kind: m.categoryMessageKind}
 	}
 	sc.Hints = []hint{
 		{Key: "Up/Down", Label: "Navigate"},
@@ -729,18 +701,6 @@ func (m model) categoryRow(cat types.Category) tableRow {
 	return tableRow{Cells: []tableCell{{Text: cat.DisplayName}, {Text: parent}}}
 }
 
-// categoryNotice maps a category status message to a screen notice.
-func categoryNotice(message string) notice {
-	switch {
-	case strings.Contains(message, "successfully") || strings.Contains(message, "created") || strings.Contains(message, "updated"):
-		return notice{Text: message, Kind: noticeSuccess}
-	case strings.Contains(message, "Error") || strings.Contains(message, "error") || strings.Contains(message, "Cannot"):
-		return notice{Text: message, Kind: noticeError}
-	default:
-		return notice{Text: message, Kind: noticeWarning}
-	}
-}
-
 // renderCategoryEditView renders the category create/edit form.
 func (m model) renderCategoryEditView() string {
 	title := "Edit Category"
@@ -754,7 +714,7 @@ func (m model) renderCategoryEditView() string {
 		Hints: m.categoryHints(),
 	}
 	if m.categoryMessage != "" {
-		sc.Notice = categoryNotice(m.categoryMessage)
+		sc.Notice = notice{Text: m.categoryMessage, Kind: m.categoryMessageKind}
 	}
 	return sc.render()
 }
@@ -764,7 +724,7 @@ func (m model) categoryForm() formDisplay {
 	return formDisplay{Sections: []formSection{
 		{Title: "Basic Information", Fields: []formField{
 			m.categoryTextField("Display Name *:", categoryFieldDisplayName, "displayName", "Unique name for this category"),
-			m.categoryTextField("Color Code:", categoryFieldColor, "color", "Hex color code (e.g., #FF5733) for visual identification"),
+			m.categoryColorField(),
 		}},
 		{Title: "Hierarchy", Fields: []formField{m.categoryParentField()}},
 	}}
@@ -786,6 +746,15 @@ func (m model) categoryTextField(label string, field int, errKey, help string) f
 	}
 	if active && !editing {
 		f.Help = help
+	}
+	return f
+}
+
+// categoryColorField is the colour code field. It shows a swatch once the value is a #RRGGBB colour.
+func (m model) categoryColorField() formField {
+	f := m.categoryTextField("Color Code:", categoryFieldColor, "color", "Hex color code (e.g., #FF5733) for visual identification")
+	if v := f.Value; len(v) == 7 && v[0] == '#' {
+		f.Swatch = v
 	}
 	return f
 }
@@ -839,9 +808,9 @@ func (m model) categoryHints() []hint {
 		return []hint{{Key: "Type", Label: "Edit"}, {Key: "Enter", Label: "Confirm"}, {Key: "Esc", Label: "Cancel"}}
 	default:
 		return []hint{
-			{Key: "Up/Down", Label: "Fields"},
+			{Key: "Up/Down", Label: "Navigate"},
 			{Key: "Enter/Backspace", Label: "Edit"},
-			{Key: "Ctrl+S", Label: "Save"},
+			saveHint(m.hasValidationErrors),
 			{Key: "Esc", Label: "Cancel"},
 		}
 	}
