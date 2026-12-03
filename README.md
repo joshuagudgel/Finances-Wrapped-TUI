@@ -71,6 +71,15 @@ Stored within the home directory under ./tui-sweet/finances-wrapped. Import CSV 
 
 `gofmt -l` lists most files in `internal/ui` because they are committed with CRLF line endings, and gofmt expects LF. With line endings normalised to LF, those files pass gofmt. Don't reformat them to LF piecemeal; if the line endings are converted, do it across the whole repository in one change.
 
+# Screen Migration Remaining Work
+
+Every view is meant to render through the shared `screen` frame (`internal/ui/screen.go`), with `menuDisplay` for key-driven menus. Done so far: main menu, bank statement menu, backup menu, all transactions, statement transactions, undo confirm, bank statement manage, and the snapshot views. Still to do:
+
+- **TableDisplay**: generalise `transactionList` (`internal/ui/transaction_list.go`) for bank statement list (`renderBankStatementListView`) and category list (`renderCategoryListView`, `renderCategoryItem`, `renderHierarchicalCategoryItem`).
+- **FormDisplay** (deferred): design field rows, two-phase edit state, validation errors and hints. Then move edit (`renderNormalEditView`), split (`renderSplitView`), bulk edit (`renderBulk*`), category create/edit (`renderCategoryEditView`, `renderCategoryCreateView`, `renderParentCategorySelection`), and CSV template create/edit onto it.
+- **Specials**: analytics dashboard (`renderAnalyticsView`), file picker, and statement overlap views. These don't fit the table or menu shapes.
+- **Verification**: add a test that `View()` starts with "Finances Wrapped" for each state, and check layouts in the running TUI.
+
 # Build Dev
 
 go build .

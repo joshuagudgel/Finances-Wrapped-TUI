@@ -1576,12 +1576,6 @@ func (m model) formatNetAmount(amount float64) string {
 // Snapshot view render methods
 
 func (m model) renderSnapshotNameInputView() string {
-	var s string
-	s += headerStyle.Render("Save Snapshot") + "\n\n"
-
-	s += faintStyle.Render("Enter snapshot name:") + "\n\n"
-
-	// Display input field
 	inputValue := m.snapshotName
 	if m.isEditingSnapshotName {
 		inputValue = m.editingSnapshotNameStr
@@ -1592,121 +1586,98 @@ func (m model) renderSnapshotNameInputView() string {
 		fieldStyle = selectingFieldStyle
 	}
 
-	s += fieldStyle.Render(inputValue) + "\n\n"
+	return screen{
+		Title:  "Save Snapshot",
+		Body:   faintStyle.Render("Enter snapshot name:") + "\n\n" + fieldStyle.Render(inputValue) + "\n",
+		Notice: snapshotNotice(m.snapshotMessage),
+		Hints:  []hint{{Key: "Enter", Label: "Continue"}, {Key: "Esc", Label: "Cancel"}},
+	}.render()
+}
 
-	// Display messages
-	if m.snapshotMessage != "" {
-		s += warningStyle.Render(m.snapshotMessage) + "\n\n"
+// renderSnapshotEntries lists the current snapshot directory with a cursor marker.
+// Directories are always styled the same way; styleFile styles everything else.
+func (m model) renderSnapshotEntries(emptyMsg string, styleFile func(entry string) string) string {
+	if len(m.snapshotDirectoryEntries) == 0 {
+		return faintStyle.Render(emptyMsg) + "\n\n"
 	}
 
-	s += faintStyle.Render("Enter: Continue | Esc: Cancel") + "\n"
+	var s string
+	for i, entry := range m.snapshotDirectoryEntries {
+		prefix := "  "
+		if i == m.snapshotFileIndex {
+			prefix = "> "
+		}
 
-	return s
+		fullPath := filepath.Join(m.currentSnapshotDir, entry)
+		if info, err := os.Stat(fullPath); err == nil && info.IsDir() {
+			s += enumeratorStyle.Render(prefix) + headerStyle.Render(entry+"/") + "\n"
+		} else {
+			s += enumeratorStyle.Render(prefix) + styleFile(entry) + "\n"
+		}
+	}
+	return s + "\n"
 }
 
 func (m model) renderSnapshotSavePickerView() string {
-	var s string
-	s += headerStyle.Render("Save Snapshot: "+m.snapshotName) + "\n\n"
-	s += faintStyle.Render("Choose location to save snapshot:") + "\n"
-	s += faintStyle.Render("Current Directory: "+m.currentSnapshotDir) + "\n\n"
+	body := faintStyle.Render("Choose location to save snapshot:") + "\n" +
+		faintStyle.Render("Current Directory: "+m.currentSnapshotDir) + "\n\n" +
+		m.renderSnapshotEntries("No directories found in this location.", func(entry string) string {
+			return entry
+		})
 
-	if len(m.snapshotDirectoryEntries) == 0 {
-		s += faintStyle.Render("No directories found in this location.") + "\n\n"
-	} else {
-		// Display directory entries
-		for i, entry := range m.snapshotDirectoryEntries {
-			prefix := "  "
-			if i == m.snapshotFileIndex {
-				prefix = "> "
-			}
-
-			// Style directories differently
-			fullPath := filepath.Join(m.currentSnapshotDir, entry)
-			if info, err := os.Stat(fullPath); err == nil && info.IsDir() {
-				s += enumeratorStyle.Render(prefix) + headerStyle.Render(entry+"/") + "\n"
-			} else {
-				s += enumeratorStyle.Render(prefix) + entry + "\n"
-			}
-		}
-		s += "\n"
-	}
-
-	// Display messages
-	if m.snapshotMessage != "" {
-		if strings.Contains(m.snapshotMessage, "successfully") {
-			s += successStyle.Render(m.snapshotMessage) + "\n\n"
-		} else {
-			s += warningStyle.Render(m.snapshotMessage) + "\n\n"
-		}
-	}
-
-	s += faintStyle.Render("Up/Down: Navigate | Enter: Select Directory | s: Save Here | Esc: Back") + "\n"
-	return s
+	return screen{
+		Title:  "Save Snapshot: " + m.snapshotName,
+		Body:   body,
+		Notice: snapshotNotice(m.snapshotMessage),
+		Hints: []hint{
+			{Key: "Up/Down", Label: "Navigate"},
+			{Key: "Enter", Label: "Select Directory"},
+			{Key: "s", Label: "Save Here"},
+			{Key: "Esc", Label: "Back"},
+		},
+	}.render()
 }
 
 func (m model) renderSnapshotLoadPickerView() string {
-	var s string
-	s += headerStyle.Render("Load Snapshot") + "\n\n"
-	s += faintStyle.Render("Choose snapshot file to load:") + "\n"
-	s += faintStyle.Render("Current Directory: "+m.currentSnapshotDir) + "\n\n"
-
-	if len(m.snapshotDirectoryEntries) == 0 {
-		s += faintStyle.Render("No directories or .db files found in this location.") + "\n\n"
-	} else {
-		// Display directory entries
-		for i, entry := range m.snapshotDirectoryEntries {
-			prefix := "  "
-			if i == m.snapshotFileIndex {
-				prefix = "> "
+	body := faintStyle.Render("Choose snapshot file to load:") + "\n" +
+		faintStyle.Render("Current Directory: "+m.currentSnapshotDir) + "\n\n" +
+		m.renderSnapshotEntries("No directories or .db files found in this location.", func(entry string) string {
+			if strings.HasSuffix(strings.ToLower(entry), ".db") {
+				return successStyle.Render(entry)
 			}
+			return faintStyle.Render(entry)
+		})
 
-			// Style directories and .db files differently
-			fullPath := filepath.Join(m.currentSnapshotDir, entry)
-			if info, err := os.Stat(fullPath); err == nil && info.IsDir() {
-				s += enumeratorStyle.Render(prefix) + headerStyle.Render(entry+"/") + "\n"
-			} else if strings.HasSuffix(strings.ToLower(entry), ".db") {
-				s += enumeratorStyle.Render(prefix) + successStyle.Render(entry) + "\n"
-			} else {
-				s += enumeratorStyle.Render(prefix) + faintStyle.Render(entry) + "\n"
-			}
-		}
-		s += "\n"
-	}
-
-	// Display messages
-	if m.snapshotMessage != "" {
-		if strings.Contains(m.snapshotMessage, "successfully") {
-			s += successStyle.Render(m.snapshotMessage) + "\n\n"
-		} else {
-			s += warningStyle.Render(m.snapshotMessage) + "\n\n"
-		}
-	}
-
-	s += faintStyle.Render("Up/Down: Navigate | Enter: Load File/Enter Directory | Esc: Back") + "\n"
-	return s
+	return screen{
+		Title:  "Load Snapshot",
+		Body:   body,
+		Notice: snapshotNotice(m.snapshotMessage),
+		Hints: []hint{
+			{Key: "Up/Down", Label: "Navigate"},
+			{Key: "Enter", Label: "Load File/Enter Directory"},
+			{Key: "Esc", Label: "Back"},
+		},
+	}.render()
 }
 
 // renderUndoConfirmView renders the undo import confirmation view
 func (m model) renderUndoConfirmView() string {
-	s := headerStyle.Render("Confirm Undo Import") + "\n\n"
+	body := lipgloss.NewStyle().Foreground(lipgloss.Color("208")).Render(
+		"⚠ This action will permanently remove all transactions from this import:") + "\n\n" +
+		formLabelStyle.Render("File:") + " " + headerStyle.Render(m.undoStatementName) + "\n" +
+		formLabelStyle.Render("Transactions:") + " " + headerStyle.Render(fmt.Sprintf("%d", m.undoTxCount)) + "\n\n" +
+		faintStyle.Render("This action cannot be undone. Your transaction data will be modified.") + "\n"
 
-	// Warning message
-	s += lipgloss.NewStyle().Foreground(lipgloss.Color("208")).Render(
-		"⚠ This action will permanently remove all transactions from this import:") + "\n\n"
-
-	// Statement details
-	s += formLabelStyle.Render("File:") + " " + headerStyle.Render(m.undoStatementName) + "\n"
-	s += formLabelStyle.Render("Transactions:") + " " + headerStyle.Render(fmt.Sprintf("%d", m.undoTxCount)) + "\n\n"
-
-	// Error message if any
-	if m.undoMessage != "" {
-		s += lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(m.undoMessage) + "\n\n"
-	}
-
-	s += faintStyle.Render("This action cannot be undone. Your transaction data will be modified.") + "\n\n"
-	s += faintStyle.Render("y: Confirm Undo | n: Cancel | Esc: Cancel")
-
-	return s
+	return screen{
+		Title:  "Confirm Undo Import",
+		Body:   body,
+		Notice: notice{Text: m.undoMessage, Kind: noticeError},
+		Hints: []hint{
+			{Key: "y", Label: "Confirm Undo"},
+			{Key: "n", Label: "Cancel"},
+			{Key: "Esc", Label: "Cancel"},
+		},
+	}.render()
 }
 
 // Enhanced Bank Statement Management Views
@@ -1815,7 +1786,7 @@ func (m model) renderBankStatementManageView() string {
 		return "Error: Statement not found"
 	}
 
-	s := headerStyle.Render("Manage Statement: "+stmt.Filename) + "\n\n"
+	var s string
 
 	// Statement details
 	s += formLabelStyle.Render("File:") + " " + stmt.Filename + "\n"
@@ -1844,20 +1815,24 @@ func (m model) renderBankStatementManageView() string {
 		s += formLabelStyle.Render("Error:") + " " + lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(stmt.ErrorLog) + "\n"
 	}
 
-	s += "\n" + headerStyle.Render("Available Actions:") + "\n\n"
-
-	// Show available actions
-	actions := m.getAvailableActions(*stmt)
-	for i, action := range actions {
+	var actions string
+	for i, action := range m.getAvailableActions(*stmt) {
 		prefix := "  "
 		if i == m.bankStatementActionIndex {
 			prefix = "▶ "
 		}
-		s += prefix + action + "\n"
+		actions += prefix + action + "\n"
 	}
 
-	s += "\n" + faintStyle.Render("Up/Down: Navigate | Enter: Execute | Esc: Back")
-	return s
+	return screen{
+		Title: "Manage Statement: " + stmt.Filename,
+		Body:  s + "\n" + headerStyle.Render("Available Actions:") + "\n\n" + actions,
+		Hints: []hint{
+			{Key: "Up/Down", Label: "Navigate"},
+			{Key: "Enter", Label: "Execute"},
+			{Key: "Esc", Label: "Back"},
+		},
+	}.render()
 }
 
 // renderAllTransactionsView renders every transaction (listView) on the shared screen frame.
