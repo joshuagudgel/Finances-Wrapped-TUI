@@ -37,15 +37,8 @@ var (
 	successStyle      = lipgloss.NewStyle().Background(lipgloss.Color("46")).Foreground(lipgloss.Color("0")).Padding(0, 1).MarginBottom(1)
 
 	// Phase 4: Enhanced Category Management Styles
-	categoryHeaderStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("33")).Background(lipgloss.Color("240")).Padding(0, 1)
-	categorySelectedStyle  = lipgloss.NewStyle().Background(lipgloss.Color("99")).Foreground(lipgloss.Color("15")).Padding(0, 1)
-	categoryParentStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Faint(true)
-	categoryColorBadge     = lipgloss.NewStyle().Bold(true).Padding(0, 1).MarginRight(1)
-	categoryIdStyle        = lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Width(4)
-	categoryHierarchyStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("99")).MarginRight(1)
 	formSectionStyle       = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("240")).Padding(1).MarginBottom(1)
 	helpTextStyle          = lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Italic(true).MarginTop(1)
-	statusIconStyle        = lipgloss.NewStyle().Bold(true).MarginRight(1)
 )
 
 // formatDateForDisplay formats a date string to MM/DD/YYYY for display
@@ -102,8 +95,6 @@ func (m model) View() string {
 	case listView:
 		s += m.renderAllTransactionsView()
 	case editView:
-		s += headerStyle.Render("Edit Transaction") + "\n\n"
-
 		if m.isSplitMode {
 			s += m.renderSplitView()
 		} else {
@@ -139,24 +130,8 @@ func (m model) View() string {
 		s += m.renderCategoryEditView()
 
 	case categoryCreateView:
-		s += m.renderCategoryCreateView()
+		s += m.renderCategoryEditView()
 
-	case createCategoryView:
-		s += headerStyle.Render("Create Category") + "\n\n"
-
-		if m.categoryMessage != "" {
-			s += lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(m.categoryMessage) + "\n\n"
-		}
-
-		// Display Name field (now the only field needed)
-		displayValue := m.newCategory.DisplayName
-		if m.isEditingCategoryDisplayName {
-			displayValue = m.editingCategoryDisplayNameStr
-		}
-		displayStyle := m.getCategoryFieldStyle(createCategoryDisplayName, m.isEditingCategoryDisplayName)
-		s += formLabelStyle.Render("Category Name:") + "\n" + displayStyle.Render(displayValue) + "\n\n"
-
-		s += faintStyle.Render("Up/Down: Navigate | Enter/Backspace: Edit | Ctrl+S: Save | Esc: Cancel")
 	case bankStatementMenuView:
 		s += menuDisplay{
 			Title:     "Bank Statement Management:",
@@ -230,108 +205,26 @@ func (m model) View() string {
 
 		s += "\n" + faintStyle.Render("Up/Down: Navigate | Enter: Select | d: Delete | c: Create Template | Esc: Cancel")
 	case createTemplateView:
-		s += headerStyle.Render("Create CSV Template") + "\n\n"
-
-		if m.createMessage != "" {
-			s += lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(m.createMessage) + "\n\n"
+		sc := screen{
+			Title: "Create CSV Template",
+			Body:  m.templateForm().render(),
+			Hints: []hint{
+				{Key: "Up/Down", Label: "Navigate"},
+				{Key: "Enter/Backspace", Label: "Edit"},
+				{Key: "Ctrl+S", Label: "Save"},
+				{Key: "Esc", Label: "Cancel"},
+			},
 		}
-
-		// Validation notification
 		if m.templateValidationNotification != "" {
-			s += lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Background(lipgloss.Color("0")).
-				Padding(0, 1).Render(m.templateValidationNotification) + "\n\n"
+			sc.Banner = lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Background(lipgloss.Color("0")).
+				Padding(0, 1).Render(m.templateValidationNotification)
 		}
-
-		// Template Name field
-		nameStyle := m.getTemplateFieldStyle("name", m.createField == templateName, m.isEditingTemplateName)
-		nameValue := m.newTemplate.Name
-		if m.isEditingTemplateName {
-			nameValue = m.editingTemplateNameStr
+		if m.createMessage != "" {
+			sc.Notice = notice{Text: m.createMessage, Kind: noticeError}
 		}
-		s += formLabelStyle.Render("Template Name:") + "\n" + nameStyle.Render(nameValue) + "\n"
-		s += m.renderTemplateFieldError("name")
-
-		// Post Date Column field
-		postDateStyle := m.getTemplateFieldStyle("postdate", m.createField == templatePostDate, m.isEditingTemplatePostDate)
-		postDateValue := fmt.Sprintf("%d", m.newTemplate.PostDateColumn)
-		if m.isEditingTemplatePostDate {
-			postDateValue = m.editingTemplatePostDateStr
-		}
-		s += formLabelStyle.Render("Post Date Column Index:") + "\n" + postDateStyle.Render(postDateValue) + "\n"
-		s += m.renderTemplateFieldError("postdate")
-
-		// Amount Column field
-		amountStyle := m.getTemplateFieldStyle("amount", m.createField == templateAmount, m.isEditingTemplateAmount)
-		amountValue := fmt.Sprintf("%d", m.newTemplate.AmountColumn)
-		if m.isEditingTemplateAmount {
-			amountValue = m.editingTemplateAmountStr
-		}
-		s += formLabelStyle.Render("Amount Column Index:") + "\n" + amountStyle.Render(amountValue) + "\n"
-		s += m.renderTemplateFieldError("amount")
-
-		// Description Column field
-		descStyle := m.getTemplateFieldStyle("description", m.createField == templateDesc, m.isEditingTemplateDesc)
-		descValue := fmt.Sprintf("%d", m.newTemplate.DescColumn)
-		if m.isEditingTemplateDesc {
-			descValue = m.editingTemplateDescStr
-		}
-		s += formLabelStyle.Render("Description Column Index:") + "\n" + descStyle.Render(descValue) + "\n"
-		s += m.renderTemplateFieldError("description")
-
-		// Category Column field (optional)
-		categoryStyle := m.getTemplateFieldStyle("category", m.createField == templateCategory, m.isEditingTemplateCategory)
-		categoryValue := "Not specified"
-		if m.isEditingTemplateCategory {
-			if m.editingTemplateCategoryStr != "" {
-				categoryValue = m.editingTemplateCategoryStr
-			} else {
-				categoryValue = ""
-			}
-		} else if m.newTemplate.CategoryColumn != nil {
-			categoryValue = fmt.Sprintf("%d", *m.newTemplate.CategoryColumn)
-		}
-		s += formLabelStyle.Render("Category Column Index (optional):") + "\n" + categoryStyle.Render(categoryValue) + "\n"
-		s += m.renderTemplateFieldError("category")
-
-		// Has Header field
-		headerStyle := m.getTemplateFieldStyle("header", m.createField == templateHeader, false)
-		headerValue := "No"
-		if m.newTemplate.HasHeader {
-			headerValue = "Yes"
-		}
-		s += formLabelStyle.Render("Has Header:") + "\n" + headerStyle.Render(headerValue) + "\n\n"
-
-		s += faintStyle.Render("Up/Down: Navigate | Enter/Backspace: Edit | Ctrl+S: Save | Esc: Cancel")
+		s += sc.render()
 	case bulkEditView:
-		s += headerStyle.Render(fmt.Sprintf("Bulk Edit %d Transactions", len(m.selectedTxIds))) + "\n\n"
-
-		// Add validation notification
-		s += m.renderValidationNotification()
-
-		// Amount field
-		s += m.renderBulkEditField("Amount:", m.bulkAmountValue, m.bulkAmountIsPlaceholder,
-			"Enter new amount", bulkEditAmount, m.isBulkEditingAmount) + "\n"
-
-		// Description field
-		s += m.renderBulkEditField("Description:", m.bulkDescriptionValue, m.bulkDescriptionIsPlaceholder,
-			"Enter new description", bulkEditDescription, m.isBulkEditingDescription) + "\n"
-
-		// Date field
-		s += m.renderBulkEditField("Date:", m.bulkDateValue, m.bulkDateIsPlaceholder,
-			"Enter new date", bulkEditDate, m.isBulkEditingDate) + "\n"
-
-		// Category dropdown (existing logic)
-		s += m.renderBulkCategoryField() + "\n"
-
-		// Type dropdown (existing logic)
-		s += m.renderBulkTypeField() + "\n"
-
-		applyInstruction := "Ctrl+S: Apply Changes"
-		if m.hasValidationErrors {
-			applyInstruction = faintStyle.Render("Ctrl+S: Apply (fix errors first)")
-		}
-
-		s += faintStyle.Render("Up/Down: Navigate | Enter/Backspace: Edit | " + applyInstruction + " | Esc: Cancel")
+		s += m.renderBulkEditView()
 	case bankStatementView:
 		s += headerStyle.Render("Bank Statement Import") + "\n\n"
 
@@ -467,561 +360,307 @@ func (m model) View() string {
 	return s
 }
 
-func (m model) renderBulkCategoryOptions() string {
-	var s string
-	s += faintStyle.Render("Categories:") + "\n"
-
-	categories, _ := m.store.Categories.GetCategories()
-	maxVisible := 5
-
-	startIdx := 0
-	if len(categories) > maxVisible {
-		startIdx = m.bulkCategorySelectIndex - maxVisible/2
-		if startIdx < 0 {
-			startIdx = 0
-		}
-		if startIdx > len(categories)-maxVisible {
-			startIdx = len(categories) - maxVisible
-		}
+// renderBulkEditView renders the bulk edit form for the selected transactions.
+func (m model) renderBulkEditView() string {
+	categoryField := formField{
+		Label:    "Category:",
+		Value:    m.bulkCategoryValue,
+		Active:   m.bulkEditField == bulkEditCategory,
+		Editing:  m.isBulkSelectingCategory,
+		Dropdown: true,
+		Error:    m.fieldErrors["category"],
 	}
-
-	endIdx := startIdx + maxVisible
-	if endIdx > len(categories) {
-		endIdx = len(categories)
+	if (m.bulkCategoryIsPlaceholder || m.bulkCategoryValue == "") && !m.isBulkSelectingCategory {
+		categoryField.Value = "Select category to change"
+		categoryField.Placeholder = true
 	}
-
-	for i := startIdx; i < endIdx; i++ {
-		cat := categories[i]
-		prefix := "  "
-		if i == m.bulkCategorySelectIndex {
-			prefix = "> "
-			s += enumeratorStyle.Render(prefix) + headerStyle.Render(cat.DisplayName) + "\n"
-		} else {
-			s += faintStyle.Render(prefix+cat.DisplayName) + "\n"
-		}
-	}
-
-	if len(categories) > maxVisible {
-		s += faintStyle.Render(fmt.Sprintf("   (%d/%d categories)", m.bulkCategorySelectIndex+1, len(categories))) + "\n"
-	}
-
-	return s
-}
-
-// Bulk edit
-
-func (m model) renderBulkEditField(label, value string, isPlaceholder bool, placeholder string, fieldType uint, isEditing bool) string {
-	// Map fieldType to validation field name
-	fieldName := ""
-	switch fieldType {
-	case bulkEditAmount:
-		fieldName = "amount"
-	case bulkEditDescription:
-		fieldName = "description"
-	case bulkEditDate:
-		fieldName = "date"
-	}
-
-	style := m.getFieldStyle(fieldName, m.bulkEditField == fieldType, isEditing)
-
-	displayValue := value
-	if isPlaceholder {
-		displayValue = placeholder
-		style = style.Faint(true)
-	}
-
-	result := formLabelStyle.Render(label) + "\n" + style.Render(displayValue)
-
-	// Add field-specific error message if any
-	if fieldName != "" {
-		if err, hasErr := m.fieldErrors[fieldName]; hasErr {
-			result += "\n" + faintStyle.Render("  ⚠ "+err)
-		}
-	}
-
-	return result
-}
-
-func (m model) renderBulkCategoryField() string {
-	var s string
-
-	// Category dropdown field
-	categoryStyle := m.getFieldStyle("category", m.bulkEditField == bulkEditCategory, m.isBulkSelectingCategory)
-
-	categoryValue := m.bulkCategoryValue
-	if m.bulkEditField == bulkEditCategory && m.isBulkSelectingCategory {
-		categoryValue = "▼ Select Category"
-	}
-	if m.bulkCategoryIsPlaceholder || categoryValue == "" {
-		categoryValue = "Select category to change"
-		categoryStyle = categoryStyle.Faint(true)
-	} else if !(m.bulkEditField == bulkEditCategory && m.isBulkSelectingCategory) {
-		// Add dropdown indicator when not actively selecting
-		categoryValue += " ▼"
-	}
-
-	s += formLabelStyle.Render("Category:") + "\n" + categoryStyle.Render(categoryValue)
-
-	// Add field-specific error message if any
-	if err, hasErr := m.fieldErrors["category"]; hasErr {
-		s += "\n" + faintStyle.Render("  ⚠ "+err)
-	}
-
-	// Show category dropdown when selecting
 	if m.isBulkSelectingCategory {
-		s += "\n" + m.renderBulkCategoryOptions()
+		categoryField.Value = "▼ Select Category"
+		categoryField.OptionsLabel = "Categories"
+		categoryField.Options, _ = m.categoryOptionNames()
+		categoryField.Selected = m.bulkCategorySelectIndex
 	}
 
-	return s
-}
-
-func (m model) renderBulkTypeField() string {
-	var s string
-
-	// Type dropdown field
-	typeStyle := formFieldStyle
-	if m.bulkEditField == bulkEditType {
-		if m.isBulkSelectingType {
-			typeStyle = selectingFieldStyle
-		} else {
-			typeStyle = activeFieldStyle
-		}
+	typeField := formField{
+		Label:    "Type:",
+		Value:    m.bulkTypeValue,
+		Active:   m.bulkEditField == bulkEditType,
+		Editing:  m.isBulkSelectingType,
+		Dropdown: true,
+		Options:  m.availableTypes,
+		Selected: m.bulkTypeSelectIndex,
 	}
-
-	typeValue := m.bulkTypeValue
-	if m.bulkEditField == bulkEditType && m.isBulkSelectingType {
-		typeValue = "▼ Select Type"
+	if (m.bulkTypeIsPlaceholder || m.bulkTypeValue == "") && !m.isBulkSelectingType {
+		typeField.Value = "Select type to change"
+		typeField.Placeholder = true
 	}
-	if m.bulkTypeIsPlaceholder || typeValue == "" {
-		typeValue = "Select type to change"
-		typeStyle = typeStyle.Faint(true)
-	} else if !(m.bulkEditField == bulkEditType && m.isBulkSelectingType) {
-		// Add dropdown indicator when not actively selecting
-		typeValue += " ▼"
-	}
-
-	s += formLabelStyle.Render("Type:") + "\n" + typeStyle.Render(typeValue)
-
-	// Show type dropdown when selecting
 	if m.isBulkSelectingType {
-		s += "\n" + m.renderBulkTypeOptions()
+		typeField.Value = "▼ Select Type"
+		typeField.OptionsLabel = "Types"
 	}
 
-	return s
-}
-
-func (m model) renderBulkTypeOptions() string {
-	var s string
-	s += faintStyle.Render("Types:") + "\n"
-
-	for i, transactionType := range m.availableTypes {
-		prefix := "  "
-		if i == m.bulkTypeSelectIndex {
-			prefix = "> "
-			s += enumeratorStyle.Render(prefix) + headerStyle.Render(transactionType) + "\n"
-		} else {
-			s += faintStyle.Render(prefix+transactionType) + "\n"
-		}
+	sc := screen{
+		Title: fmt.Sprintf("Bulk Edit %d Transactions", len(m.selectedTxIds)),
+		Hints: []hint{
+			{Key: "Up/Down", Label: "Navigate"},
+			{Key: "Enter", Label: "Edit"},
+			{Key: "Ctrl+S", Label: m.bulkApplyHint()},
+			{Key: "Esc", Label: "Cancel"},
+		},
 	}
-	return s
+	if m.validationNotification != "" {
+		sc.Banner = warningStyle.Render(m.validationNotification)
+	}
+	sc.Body = formDisplay{Sections: []formSection{{Fields: []formField{
+		m.bulkTextField("Amount:", m.bulkAmountValue, m.bulkAmountIsPlaceholder, "Enter new amount", "amount", m.bulkEditField == bulkEditAmount, m.isBulkEditingAmount),
+		m.bulkTextField("Description:", m.bulkDescriptionValue, m.bulkDescriptionIsPlaceholder, "Enter new description", "description", m.bulkEditField == bulkEditDescription, m.isBulkEditingDescription),
+		m.bulkTextField("Date:", m.bulkDateValue, m.bulkDateIsPlaceholder, "Enter new date", "date", m.bulkEditField == bulkEditDate, m.isBulkEditingDate),
+		categoryField,
+		typeField,
+	}}}}.render()
+	return sc.render()
 }
+
+func (m model) bulkApplyHint() string {
+	if m.hasValidationErrors {
+		return "Apply (fix errors first)"
+	}
+	return "Apply Changes"
+}
+
+// bulkTextField builds a free-text bulk field, showing the placeholder until a value is entered.
+func (m model) bulkTextField(label, value string, isPlaceholder bool, placeholder, errKey string, active, editing bool) formField {
+	f := formField{
+		Label:   label,
+		Value:   value,
+		Active:  active,
+		Editing: editing,
+		Error:   m.fieldErrors[errKey],
+	}
+	if isPlaceholder {
+		f.Value = placeholder
+		f.Placeholder = true
+	}
+	return f
+}
+
 
 func (m model) renderSplitView() string {
-	var s string
-	// Show amount with proper sign formatting
 	amountDisplay := fmt.Sprintf("$%.2f", m.currTransaction.Amount)
 	if m.currTransaction.Amount < 0 {
 		amountDisplay = fmt.Sprintf("-$%.2f", -m.currTransaction.Amount)
 	}
 
-	s += headerStyle.Render(fmt.Sprintf("Split Transaction: %s", amountDisplay)) + "\n\n"
-
-	// Add validation notification
-	s += m.renderValidationNotification()
-
-	if m.splitMessage != "" {
-		if strings.Contains(m.splitMessage, "Error") {
-			s += lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(m.splitMessage) + "\n\n"
-		} else {
-			s += lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render(m.splitMessage) + "\n\n"
-		}
-	}
-
-	// Split 1 fields
-	s += headerStyle.Render("Split 1:") + "\n"
-	s += m.renderSplitField("Amount:", m.splitAmount1, splitAmount1Field) + "\n"
-	s += m.renderSplitField("Description:", m.splitDesc1, splitDesc1Field) + "\n"
-	s += m.renderSplitField("Category:", m.splitCategory1, splitCategory1Field) + "\n\n"
-
-	// Split 2 fields
-	s += headerStyle.Render("Split 2:") + "\n"
-	s += m.renderSplitField("Amount:", m.splitAmount2, splitAmount2Field) + "\n"
-	s += m.renderSplitField("Description:", m.splitDesc2, splitDesc2Field) + "\n"
-	s += m.renderSplitField("Category:", m.splitCategory2, splitCategory2Field) + "\n\n"
-
-	// Show remaining amount with proper formatting
 	total1, _ := strconv.ParseFloat(m.splitAmount1, 64)
 	total2, _ := strconv.ParseFloat(m.splitAmount2, 64)
 	remaining := m.currTransaction.Amount - total1 - total2
-
 	remainingDisplay := fmt.Sprintf("Remaining: $%.2f", remaining)
 	if remaining < 0 {
 		remainingDisplay = fmt.Sprintf("Remaining: -$%.2f", -remaining)
 	} else if remaining == 0 {
-		remainingDisplay = faintStyle.Render("✓ Balanced")
+		remainingDisplay = "✓ Balanced"
 	}
-	s += faintStyle.Render(remainingDisplay) + "\n\n"
 
-	saveInstruction := "Ctrl+S: Save Split"
+	saveHint := "Save Split"
 	if m.hasValidationErrors {
-		saveInstruction = faintStyle.Render("Ctrl+S: Save (fix errors first)")
+		saveHint = "Save (fix errors first)"
 	}
 
-	s += faintStyle.Render("Up/Down: Navigate | Enter: Edit Field | " + saveInstruction + " | Esc: Cancel Split")
-	return s
+	sc := screen{
+		Title: fmt.Sprintf("Split Transaction: %s", amountDisplay),
+		Hints: []hint{
+			{Key: "Up/Down", Label: "Navigate"},
+			{Key: "Enter", Label: "Edit Field"},
+			{Key: "Ctrl+S", Label: saveHint},
+			{Key: "Esc", Label: "Cancel Split"},
+		},
+		Notice: splitNotice(m.splitMessage),
+	}
+	if m.validationNotification != "" {
+		sc.Banner = warningStyle.Render(m.validationNotification)
+	}
+	sc.Body = formDisplay{
+		Sections: []formSection{
+			{Title: "Split 1:", Fields: m.splitFormFields(1)},
+			{Title: "Split 2:", Fields: m.splitFormFields(2)},
+		},
+		Footer: faintStyle.Render(remainingDisplay),
+	}.render()
+	return sc.render()
 }
 
-func (m model) renderSplitField(label, value string, fieldType uint) string {
-	// Map split field types to validation field names
-	var validationFieldName string
-	switch fieldType {
-	case splitAmount1Field:
-		validationFieldName = "splitAmount1"
-	case splitAmount2Field:
-		validationFieldName = "splitAmount2"
-	case splitDesc1Field:
-		validationFieldName = "splitDesc1"
-	case splitDesc2Field:
-		validationFieldName = "splitDesc2"
-	case splitCategory1Field:
-		validationFieldName = "splitCategory1"
-	case splitCategory2Field:
-		validationFieldName = "splitCategory2"
+// splitNotice styles the split status message as an error when it reports one.
+func splitNotice(msg string) notice {
+	if msg == "" {
+		return notice{}
 	}
-
-	isEditing := false
-
-	// Check if this field is being edited and get current editing value
-	var displayValue string
-	switch fieldType {
-	case splitAmount1Field:
-		isEditing = m.isSplitEditingAmount1
-		if isEditing && m.splitEditingAmount1 != "" {
-			displayValue = m.splitEditingAmount1
-		} else {
-			displayValue = value
-		}
-	case splitAmount2Field:
-		isEditing = m.isSplitEditingAmount2
-		if isEditing && m.splitEditingAmount2 != "" {
-			displayValue = m.splitEditingAmount2
-		} else {
-			displayValue = value
-		}
-	case splitDesc1Field:
-		isEditing = m.isSplitEditingDesc1
-		if isEditing && m.splitEditingDesc1 != "" {
-			displayValue = m.splitEditingDesc1
-		} else {
-			displayValue = value
-		}
-	case splitDesc2Field:
-		isEditing = m.isSplitEditingDesc2
-		if isEditing && m.splitEditingDesc2 != "" {
-			displayValue = m.splitEditingDesc2
-		} else {
-			displayValue = value
-		}
-	case splitCategory1Field:
-		isEditing = m.isSplitSelectingCategory1
-		displayValue = value // value is already the display name for split categories
-	case splitCategory2Field:
-		isEditing = m.isSplitSelectingCategory2
-		displayValue = value // value is already the display name for split categories
-	default:
-		displayValue = value
+	kind := noticeSuccess
+	if strings.Contains(msg, "Error") {
+		kind = noticeError
 	}
-
-	// Use validation-aware styling
-	style := m.getFieldStyle(validationFieldName, m.splitField == fieldType, isEditing)
-
-	// Category specific display logic
-	if fieldType == splitCategory1Field && m.isSplitSelectingCategory1 {
-		displayValue = "▼ Select Category"
-	} else if fieldType == splitCategory2Field && m.isSplitSelectingCategory2 {
-		displayValue = "▼ Select Category"
-	} else if fieldType == splitCategory1Field || fieldType == splitCategory2Field {
-		// Add dropdown indicator to category fields when not selecting
-		displayValue += " ▼"
-	}
-
-	result := formLabelStyle.Render(label) + "\n" + style.Render(displayValue)
-
-	// Add field-specific error message if any
-	if validationFieldName != "" {
-		if err, hasErr := m.fieldErrors[validationFieldName]; hasErr {
-			result += "\n" + faintStyle.Render("  ⚠ "+err)
-		}
-	}
-
-	// Show category dropdown when selecting split categories
-	if fieldType == splitCategory1Field && m.isSplitSelectingCategory1 {
-		result += "\n" + m.renderSplitCategoryOptions(1)
-	} else if fieldType == splitCategory2Field && m.isSplitSelectingCategory2 {
-		result += "\n" + m.renderSplitCategoryOptions(2)
-	}
-
-	return result
+	return notice{Text: msg, Kind: kind}
 }
 
-func (m model) renderSplitCategoryOptions(splitNumber int) string {
-	var s string
-	s += faintStyle.Render("Categories:") + "\n"
-
-	categories, _ := m.store.Categories.GetCategories()
-	maxVisible := 5
-
-	var currentIndex int
-	if splitNumber == 1 {
-		currentIndex = m.splitCat1SelectIndex
-	} else {
-		currentIndex = m.splitCat2SelectIndex
+// splitFormFields builds the amount, description and category fields for one split.
+func (m model) splitFormFields(n int) []formField {
+	amount, desc, category := m.splitAmount1, m.splitDesc1, m.splitCategory1
+	amountField, descField, catField := splitAmount1Field, splitDesc1Field, splitCategory1Field
+	amountEditing, amountText := m.isSplitEditingAmount1, m.splitEditingAmount1
+	descEditing, descText := m.isSplitEditingDesc1, m.splitEditingDesc1
+	catSelecting, catIndex := m.isSplitSelectingCategory1, m.splitCat1SelectIndex
+	if n == 2 {
+		amount, desc, category = m.splitAmount2, m.splitDesc2, m.splitCategory2
+		amountField, descField, catField = splitAmount2Field, splitDesc2Field, splitCategory2Field
+		amountEditing, amountText = m.isSplitEditingAmount2, m.splitEditingAmount2
+		descEditing, descText = m.isSplitEditingDesc2, m.splitEditingDesc2
+		catSelecting, catIndex = m.isSplitSelectingCategory2, m.splitCat2SelectIndex
 	}
 
-	startIdx := 0
-	if len(categories) > maxVisible {
-		startIdx = currentIndex - maxVisible/2
-		if startIdx < 0 {
-			startIdx = 0
-		}
-		if startIdx > len(categories)-maxVisible {
-			startIdx = len(categories) - maxVisible
-		}
+	if amountEditing && amountText != "" {
+		amount = amountText
+	}
+	if descEditing && descText != "" {
+		desc = descText
 	}
 
-	endIdx := startIdx + maxVisible
-	if endIdx > len(categories) {
-		endIdx = len(categories)
+	amountErr := m.fieldErrors[fmt.Sprintf("splitAmount%d", n)]
+	descErr := m.fieldErrors[fmt.Sprintf("splitDesc%d", n)]
+	catErr := m.fieldErrors[fmt.Sprintf("splitCategory%d", n)]
+
+	catFieldView := formField{
+		Label:    "Category:",
+		Value:    category,
+		Active:   m.splitField == catField,
+		Editing:  catSelecting,
+		Dropdown: true,
+		Error:    catErr,
+	}
+	if catSelecting {
+		catFieldView.Value = "▼ Select Category"
+		catFieldView.OptionsLabel = "Categories"
+		catFieldView.Options, _ = m.categoryOptionNames()
+		catFieldView.Selected = catIndex
 	}
 
-	for i := startIdx; i < endIdx; i++ {
-		cat := categories[i]
-		prefix := "  "
-		if i == currentIndex {
-			prefix = "> "
-			s += enumeratorStyle.Render(prefix) + headerStyle.Render(cat.DisplayName) + "\n"
-		} else {
-			s += faintStyle.Render(prefix+cat.DisplayName) + "\n"
-		}
+	return []formField{
+		{
+			Label:   "Amount:",
+			Value:   amount,
+			Active:  m.splitField == amountField,
+			Editing: amountEditing,
+			Error:   amountErr,
+		},
+		{
+			Label:   "Description:",
+			Value:   desc,
+			Active:  m.splitField == descField,
+			Editing: descEditing,
+			Error:   descErr,
+		},
+		catFieldView,
 	}
-
-	if len(categories) > maxVisible {
-		s += faintStyle.Render(fmt.Sprintf("   (%d/%d categories)", currentIndex+1, len(categories))) + "\n"
-	}
-
-	return s
 }
 
 func (m model) renderNormalEditView() string {
-	var s string
-
-	// Add validation notification at the top
-	s += m.renderValidationNotification()
-
-	// Amount field
-	amountStyle := m.getFieldStyle("amount", m.editField == editAmount, m.isEditingAmount)
-
 	amountValue := fmt.Sprintf("%.2f", m.currTransaction.Amount)
 	if m.isEditingAmount && m.editingAmountStr != "" {
 		amountValue = m.editingAmountStr
 	}
-
-	s += formLabelStyle.Render("Amount:") + "\n" + amountStyle.Render(amountValue) + "\n"
-
-	// Add field-specific error message if any
-	if err, hasErr := m.fieldErrors["amount"]; hasErr {
-		s += faintStyle.Render("  ⚠ "+err) + "\n"
-	}
-	s += "\n"
-
-	// Description field
-	descStyle := m.getFieldStyle("description", m.editField == editDescription, m.isEditingDescription)
 
 	descValue := m.currTransaction.Description
 	if m.isEditingDescription && m.editingDescStr != "" {
 		descValue = m.editingDescStr
 	}
 
-	s += formLabelStyle.Render("Description:") + "\n" + descStyle.Render(descValue) + "\n"
-
-	// Add field-specific error message if any
-	if err, hasErr := m.fieldErrors["description"]; hasErr {
-		s += faintStyle.Render("  ⚠ "+err) + "\n"
-	}
-	s += "\n"
-
-	// Date field
-	dateStyle := m.getFieldStyle("date", m.editField == editDate, m.isEditingDate)
-
 	dateValue := formatDateForDisplay(m.currTransaction.Date.Format("2006-01-02"))
 	if m.isEditingDate && m.editingDateStr != "" {
 		dateValue = m.editingDateStr
 	}
 
-	s += formLabelStyle.Render("Date:") + "\n" + dateStyle.Render(dateValue) + "\n"
-
-	// Add field-specific error message if any
-	if err, hasErr := m.fieldErrors["date"]; hasErr {
-		s += faintStyle.Render("  ⚠ "+err) + "\n"
+	typeSelecting := m.editField == editType && m.isSelectingType
+	typeField := formField{
+		Label:    "Type:",
+		Value:    m.currTransaction.TransactionType,
+		Active:   m.editField == editType,
+		Editing:  typeSelecting,
+		Dropdown: true,
+		Options:  m.availableTypes,
+		Selected: m.typeSelectIndex,
 	}
-	s += "\n"
-
-	// Transaction Type field with selection
-	typeStyle := formFieldStyle
-	if m.editField == editType {
-		if m.isSelectingType {
-			typeStyle = selectingFieldStyle
-		} else {
-			typeStyle = activeFieldStyle
-		}
+	if typeSelecting {
+		typeField.Value = "▼ Select Type"
+		typeField.OptionsLabel = "Types"
 	}
 
-	typeValue := m.currTransaction.TransactionType
-	if m.editField == editType && m.isSelectingType {
-		typeValue = "▼ Select Type"
-	} else {
-		typeValue += " ▼"
+	categorySelecting := m.editField == editCategory && m.isSelectingCategory
+	categoryField := formField{
+		Label:    "Category:",
+		Value:    m.getCategoryDisplayName(m.currTransaction.CategoryId),
+		Active:   m.editField == editCategory,
+		Editing:  categorySelecting,
+		Dropdown: true,
+		Error:    m.fieldErrors["category"],
+	}
+	if categorySelecting {
+		categoryField.Value = "▼ Select Category"
+		categoryField.OptionsLabel = "Categories"
+		categoryField.Options, categoryField.Selected = m.categoryOptionNames()
 	}
 
-	s += formLabelStyle.Render("Type:") + "\n" + typeStyle.Render(typeValue) + "\n"
-
-	// Show type options when selecting
-	if m.editField == editType && m.isSelectingType {
-		s += m.renderTypeOptions() + "\n"
-	}
-
-	s += "\n"
-
-	// Category field with selection - Fix the dropdown display logic
-	categoryStyle := m.getFieldStyle("category", m.editField == editCategory, m.isSelectingCategory)
-
-	categoryValue := m.getCategoryDisplayName(m.currTransaction.CategoryId)
-	if m.editField == editCategory && m.isSelectingCategory {
-		categoryValue = "▼ Select Category"
-	} else {
-		categoryValue += " ▼"
-	}
-
-	s += formLabelStyle.Render("Category:") + "\n" + categoryStyle.Render(categoryValue) + "\n"
-
-	// Add field-specific error message if any
-	if err, hasErr := m.fieldErrors["category"]; hasErr {
-		s += faintStyle.Render("  ⚠ "+err) + "\n"
-	}
-
-	// Show category options when selecting - Fix this condition
-	if m.editField == editCategory && m.isSelectingCategory {
-		s += m.renderCategoryOptions() + "\n"
-	}
-
-	saveInstruction := "Ctrl+S: Save Transaction"
+	saveHint := "Save Transaction"
 	if m.hasValidationErrors {
-		saveInstruction = faintStyle.Render("Ctrl+S: Save (fix errors first)")
+		saveHint = "Save (fix errors first)"
 	}
 
-	s += "\n" + faintStyle.Render("Up/Down: Navigate | Enter: Edit Field | "+saveInstruction+" | s: Split | Esc: Cancel")
-	return s
+	sc := screen{
+		Title: "Edit Transaction",
+		Hints: []hint{
+			{Key: "Up/Down", Label: "Navigate"},
+			{Key: "Enter", Label: "Edit Field"},
+			{Key: "Ctrl+S", Label: saveHint},
+			{Key: "s", Label: "Split"},
+			{Key: "Esc", Label: "Cancel"},
+		},
+	}
+	if m.validationNotification != "" {
+		sc.Banner = warningStyle.Render(m.validationNotification)
+	}
+	sc.Body = formDisplay{Sections: []formSection{{Fields: []formField{
+		{
+			Label:   "Amount:",
+			Value:   amountValue,
+			Active:  m.editField == editAmount,
+			Editing: m.isEditingAmount,
+			Error:   m.fieldErrors["amount"],
+		},
+		{
+			Label:   "Description:",
+			Value:   descValue,
+			Active:  m.editField == editDescription,
+			Editing: m.isEditingDescription,
+			Error:   m.fieldErrors["description"],
+		},
+		{
+			Label:   "Date:",
+			Value:   dateValue,
+			Active:  m.editField == editDate,
+			Editing: m.isEditingDate,
+			Error:   m.fieldErrors["date"],
+		},
+		typeField,
+		categoryField,
+	}}}}.render()
+	return sc.render()
 }
 
-func (m model) renderCategoryOptions() string {
-	var s string
-	s += faintStyle.Render("Categories:") + "\n"
-
-	// Calculate available height for scrolling
-	maxVisible := 5
+// categoryOptionNames returns the category names for the dropdown and the index of the current category.
+func (m model) categoryOptionNames() ([]string, int) {
 	categories, _ := m.store.Categories.GetCategories()
-
-	// Scroll logic for large category lists
-	startIdx := 0
-	if len(categories) > maxVisible {
-		startIdx = m.categorySelectIndex - maxVisible/2
-		if startIdx < 0 {
-			startIdx = 0
-		}
-		if startIdx > len(categories)-maxVisible {
-			startIdx = len(categories) - maxVisible
-		}
+	names := make([]string, len(categories))
+	for i, cat := range categories {
+		names[i] = cat.DisplayName
 	}
-
-	endIdx := startIdx + maxVisible
-	if endIdx > len(categories) {
-		endIdx = len(categories)
-	}
-
-	for i := startIdx; i < endIdx; i++ {
-		cat := categories[i]
-		prefix := "  "
-		if i == m.categorySelectIndex {
-			prefix = "> "
-			s += enumeratorStyle.Render(prefix) + headerStyle.Render(cat.DisplayName) + "\n"
-		} else {
-			s += faintStyle.Render(prefix+cat.DisplayName) + "\n"
-		}
-	}
-
-	// Show scroll indicator if needed
-	if len(categories) > maxVisible {
-		s += faintStyle.Render(fmt.Sprintf("   (%d/%d categories)", m.categorySelectIndex+1, len(categories))) + "\n"
-	}
-
-	return s
-}
-
-func (m model) renderTypeOptions() string {
-	var s string
-	s += faintStyle.Render("Types:") + "\n"
-
-	for i, transactionType := range m.availableTypes {
-		prefix := "  "
-		if i == m.typeSelectIndex {
-			prefix = "> "
-			s += enumeratorStyle.Render(prefix) + headerStyle.Render(transactionType) + "\n"
-		} else {
-			s += faintStyle.Render(prefix+transactionType) + "\n"
-		}
-	}
-	return s
-}
-
-// renderValidationNotification renders validation errors if any exist
-func (m model) renderValidationNotification() string {
-	if m.validationNotification == "" {
-		return ""
-	}
-
-	return warningStyle.Render(m.validationNotification) + "\n"
-}
-
-// getFieldStyle returns the appropriate style for a field based on its state (errors shown in notification area only)
-func (m model) getFieldStyle(fieldName string, isActive bool, isEditing bool) lipgloss.Style {
-	// Check editing state first
-	if isEditing {
-		return selectingFieldStyle
-	}
-
-	// Then check active state
-	if isActive {
-		return activeFieldStyle
-	}
-
-	// Default state
-	return formFieldStyle
-}
-
-// getCategoryFieldStyle returns the appropriate style for category creation fields
-func (m model) getCategoryFieldStyle(fieldType uint, isEditing bool) lipgloss.Style {
-	isActive := m.createCategoryField == fieldType
-	return m.getFieldStyle("category", isActive, isEditing)
+	return names, m.categorySelectIndex
 }
 
 // Phase 3: New Category View Rendering Methods
@@ -1102,302 +741,109 @@ func categoryNotice(message string) notice {
 	}
 }
 
-// renderCategoryEditView renders the category editing form with enhanced styling
+// renderCategoryEditView renders the category create/edit form.
 func (m model) renderCategoryEditView() string {
-	title := "✏️  Edit Category"
+	title := "Edit Category"
 	if m.editingCategory.Id == 0 {
-		title = "➕ Create New Category"
+		title = "Create New Category"
 	}
 
-	s := categoryHeaderStyle.Render(title) + "\n\n"
-
-	// Show validation notification if present
+	sc := screen{
+		Title: title,
+		Body:  m.categoryForm().render(),
+		Hints: m.categoryHints(),
+	}
 	if m.categoryMessage != "" {
-		s += m.renderCategoryNotification(m.categoryMessage) + "\n\n"
+		sc.Notice = categoryNotice(m.categoryMessage)
 	}
+	return sc.render()
+}
 
-	// Parent selection mode
+// categoryForm builds the category sections. The parent dropdown opens in place while selecting.
+func (m model) categoryForm() formDisplay {
+	return formDisplay{Sections: []formSection{
+		{Title: "Basic Information", Fields: []formField{
+			m.categoryTextField("Display Name *:", categoryFieldDisplayName, "displayName", "Unique name for this category"),
+			m.categoryTextField("Color Code:", categoryFieldColor, "color", "Hex color code (e.g., #FF5733) for visual identification"),
+		}},
+		{Title: "Hierarchy", Fields: []formField{m.categoryParentField()}},
+	}}
+}
+
+// categoryTextField builds a free-text category field, showing the buffer while it is being edited.
+func (m model) categoryTextField(label string, field int, errKey, help string) formField {
+	active := m.categoryActiveField == field
+	editing := m.categoryEditingField && active
+	f := formField{
+		Label:   label,
+		Value:   m.categoryFieldValues[field],
+		Active:  active,
+		Editing: editing,
+		Error:   m.categoryFieldErrors[errKey],
+	}
+	if editing {
+		f.Value = m.categoryEditingStr
+	}
+	if active && !editing {
+		f.Help = help
+	}
+	return f
+}
+
+// categoryParentField shows the current parent, or the parent dropdown while selecting.
+func (m model) categoryParentField() formField {
+	active := m.categoryActiveField == categoryFieldParent
+	f := formField{
+		Label:    "Parent Category:",
+		Value:    m.getCategoryParentDisplay(),
+		Active:   active,
+		Editing:  m.isSelectingParent,
+		Dropdown: true,
+		Error:    m.categoryFieldErrors["parentId"],
+	}
+	if active && !m.isSelectingParent {
+		f.Help = "Select a parent to create a subcategory"
+	}
 	if m.isSelectingParent {
-		return s + m.renderParentCategorySelection()
-	}
-
-	// Form sections with enhanced styling
-	s += m.renderCategoryFormSection("Basic Information", []categoryFormField{
-		{
-			label:    "Display Name",
-			value:    m.categoryFieldValues[categoryFieldDisplayName],
-			field:    categoryFieldDisplayName,
-			required: true,
-			help:     "Unique name for this category",
-		},
-		{
-			label:    "Color Code",
-			value:    m.categoryFieldValues[categoryFieldColor],
-			field:    categoryFieldColor,
-			required: false,
-			help:     "Hex color code (e.g., #FF5733) for visual identification",
-		},
-	})
-
-	s += m.renderCategoryFormSection("Hierarchy", []categoryFormField{
-		{
-			label:    "Parent Category",
-			value:    m.getCategoryParentDisplay(),
-			field:    categoryFieldParent,
-			required: false,
-			help:     "Select a parent to create a subcategory",
-		},
-	})
-
-	// Instructions with enhanced styling
-	instructions := m.renderCategoryFormInstructions()
-	s += "\n" + helpTextStyle.Render(instructions)
-
-	return s
-}
-
-// renderCategoryCreateView delegates to edit view since they're identical
-func (m model) renderCategoryCreateView() string {
-	return m.renderCategoryEditView()
-}
-
-// renderParentCategorySelection renders the parent selection interface with enhanced styling
-func (m model) renderParentCategorySelection() string {
-	s := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("99")).
-		Background(lipgloss.Color("240")).
-		Padding(0, 1).
-		Render("🔍 Select Parent Category") + "\n\n"
-
-	// Selection instructions
-	s += faintStyle.Render("Choose a parent category or select 'None' for top-level category") + "\n\n"
-
-	// "None" option with enhanced styling
-	noneStyle := lipgloss.NewStyle()
-	if m.selectedParentIdx == -1 {
-		noneStyle = categorySelectedStyle.Width(50)
-		s += noneStyle.Render("▶ 🏠 None (Top Level Category)") + "\n"
-	} else {
-		s += "   🏠 None (Top Level Category)\n"
-	}
-
-	// Available parent categories
-	availableParents := m.getAvailableParentCategories()
-	if len(availableParents) == 0 {
-		s += "\n" + faintStyle.Render("💡 No other categories available as parents")
-	} else {
-		s += "\n"
-		for i, category := range availableParents {
-			var line string
-
-			// Color indicator if available
-			colorIndicator := ""
-			if category.Color != "" && strings.HasPrefix(category.Color, "#") && len(category.Color) == 7 {
-				colorIndicator = categoryColorBadge.
-					Background(lipgloss.Color(category.Color[1:])).
-					Foreground(lipgloss.Color("15")).
-					Render("●") + " "
-			}
-
-			// Format the option
-			if i == m.selectedParentIdx {
-				line = categorySelectedStyle.Width(50).Render(fmt.Sprintf("▶ 📁 %s%s", colorIndicator, category.DisplayName))
-			} else {
-				line = fmt.Sprintf("   📁 %s%s", colorIndicator, category.DisplayName)
-			}
-			s += line + "\n"
+		parents := m.getAvailableParentCategories()
+		f.Value = "▼ Select Parent Category"
+		f.OptionsLabel = "Choose a parent category or select 'None' for top-level category"
+		f.Options = []string{"None (Top Level Category)"}
+		for _, c := range parents {
+			f.Options = append(f.Options, c.DisplayName)
+		}
+		f.Selected = m.selectedParentIdx + 1
+		if len(parents) == 0 {
+			f.Help = "No other categories available as parents"
 		}
 	}
-
-	// Enhanced instructions
-	s += "\n" + helpTextStyle.Render(
-		"⌨️  "+lipgloss.NewStyle().Foreground(lipgloss.Color("99")).Render("↑↓")+" Navigate • "+
-			lipgloss.NewStyle().Foreground(lipgloss.Color("46")).Render("Enter")+" Select • "+
-			lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("Esc")+" Cancel")
-
-	return s
+	return f
 }
 
-// getCategoryEditFieldStyle returns the appropriate style for category editing fields
-func (m model) getCategoryEditFieldStyle(field int) lipgloss.Style {
-	isActive := m.categoryActiveField == field
-	isEditing := m.categoryEditingField && isActive
-
-	// Convert field constant to field name
-	fieldName := ""
-	switch field {
-	case categoryFieldDisplayName:
-		fieldName = "displayName"
-	case categoryFieldColor:
-		fieldName = "color"
-	case categoryFieldParent:
-		fieldName = "parentId"
-	}
-
-	// Check for validation errors first
-	if _, hasError := m.categoryFieldErrors[fieldName]; hasError {
-		return errorFieldStyle
-	}
-
-	// Then check editing state
-	if isEditing {
-		return selectingFieldStyle
-	}
-
-	// Then check active state
-	if isActive {
-		return activeFieldStyle
-	}
-
-	// Default state
-	return formFieldStyle
-}
-
-// Phase 4: Enhanced Category Rendering Helper Methods
-
-// renderCategoryNotification renders category status messages with appropriate styling
-func (m model) renderCategoryNotification(message string) string {
-	if message == "" {
-		return ""
-	}
-
-	// Determine notification type based on message content
-	if strings.Contains(message, "successfully") || strings.Contains(message, "created") || strings.Contains(message, "updated") {
-		return statusIconStyle.Foreground(lipgloss.Color("46")).Render("✅") +
-			successStyle.Render(message)
-	} else if strings.Contains(message, "Error") || strings.Contains(message, "error") || strings.Contains(message, "Cannot") {
-		return statusIconStyle.Foreground(lipgloss.Color("9")).Render("❌") +
-			notificationStyle.Render(message)
-	} else if strings.Contains(message, "validation") || strings.Contains(message, "fix") {
-		return statusIconStyle.Foreground(lipgloss.Color("214")).Render("⚠️") +
-			warningStyle.Render(message)
-	} else {
-		return statusIconStyle.Foreground(lipgloss.Color("33")).Render("ℹ️") +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("33")).Render(message)
-	}
-}
-
-// categoryFormField represents a form field for category editing
-type categoryFormField struct {
-	label    string
-	value    string
-	field    int
-	required bool
-	help     string
-}
-
-// renderCategoryFormSection renders a form section with enhanced styling
-func (m model) renderCategoryFormSection(sectionTitle string, fields []categoryFormField) string {
-	s := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("33")).
-		MarginTop(1).
-		Render("📋 "+sectionTitle) + "\n\n"
-
-	for _, fieldDef := range fields {
-		s += m.renderCategoryFormField(fieldDef) + "\n"
-	}
-
-	return s
-}
-
-// renderCategoryFormField renders a single form field with enhanced styling
-func (m model) renderCategoryFormField(fieldDef categoryFormField) string {
-	var s string
-
-	// Field label with required indicator
-	label := fieldDef.label
-	if fieldDef.required {
-		label += " *"
-	}
-	labelStyle := formLabelStyle
-	if m.categoryActiveField == fieldDef.field {
-		labelStyle = labelStyle.Foreground(lipgloss.Color("99")).Bold(true)
-	}
-	s += labelStyle.Render(label+":") + "\n"
-
-	// Field value
-	value := fieldDef.value
-	if m.categoryEditingField && m.categoryActiveField == fieldDef.field {
-		value = m.categoryEditingStr
-	}
-
-	// Special handling for parent field
-	if fieldDef.field == categoryFieldParent && m.categoryEditingField && m.categoryActiveField == categoryFieldParent {
-		value = "🔍 [Selecting Parent...]"
-	}
-
-	// Field styling
-	fieldStyle := m.getCategoryEditFieldStyle(fieldDef.field)
-
-	// Color preview for color field
-	if fieldDef.field == categoryFieldColor && value != "" && strings.HasPrefix(value, "#") && len(value) == 7 {
-		colorPreview := categoryColorBadge.
-			Background(lipgloss.Color(value[1:])).
-			Foreground(lipgloss.Color("15")).
-			Render("●")
-		s += fieldStyle.Render(value) + " " + colorPreview + "\n"
-	} else {
-		s += fieldStyle.Render(value) + "\n"
-	}
-
-	// Field error
-	fieldName := m.getFieldNameFromConstant(fieldDef.field)
-	if err, exists := m.categoryFieldErrors[fieldName]; exists {
-		s += statusIconStyle.Foreground(lipgloss.Color("9")).Render("❌") +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render(" "+err) + "\n"
-	}
-
-	// Field help text (only show when field is active)
-	if m.categoryActiveField == fieldDef.field && fieldDef.help != "" && !m.categoryEditingField {
-		s += lipgloss.NewStyle().
-			Foreground(lipgloss.Color("244")).
-			Italic(true).
-			MarginLeft(2).
-			Render("💡 "+fieldDef.help) + "\n"
-	}
-
-	s += "\n"
-	return s
-}
-
-// getCategoryParentDisplay gets the display text for parent field
+// getCategoryParentDisplay returns the current parent name, or the top-level label.
 func (m model) getCategoryParentDisplay() string {
 	if m.selectedParentId != nil {
 		if parent := m.findCategoryById(*m.selectedParentId); parent != nil {
-			return "📁 " + parent.DisplayName
+			return parent.DisplayName
 		}
 	}
-	return "🏠 None (Top Level)"
+	return "None (Top Level)"
 }
 
-// renderCategoryFormInstructions renders context-sensitive instructions
-func (m model) renderCategoryFormInstructions() string {
-	if m.categoryEditingField {
-		return "⌨️  Type to edit • " +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("46")).Render("Enter") + " Confirm • " +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("Esc") + " Cancel"
-	} else {
-		return "⌨️  Navigation: " +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("99")).Render("↑↓") + " Fields • " +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Render("Enter/Backspace") + " Edit • " +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("46")).Render("Ctrl+S") + " Save • " +
-			lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("Esc") + " Cancel"
-	}
-}
-
-// getFieldNameFromConstant converts field constant to string name
-func (m model) getFieldNameFromConstant(field int) string {
-	switch field {
-	case categoryFieldDisplayName:
-		return "displayName"
-	case categoryFieldColor:
-		return "color"
-	case categoryFieldParent:
-		return "parentId"
+// categoryHints lists the keys available in the current category form state.
+func (m model) categoryHints() []hint {
+	switch {
+	case m.isSelectingParent:
+		return []hint{{Key: "Up/Down", Label: "Navigate"}, {Key: "Enter", Label: "Select"}, {Key: "Esc", Label: "Cancel"}}
+	case m.categoryEditingField:
+		return []hint{{Key: "Type", Label: "Edit"}, {Key: "Enter", Label: "Confirm"}, {Key: "Esc", Label: "Cancel"}}
 	default:
-		return ""
+		return []hint{
+			{Key: "Up/Down", Label: "Fields"},
+			{Key: "Enter/Backspace", Label: "Edit"},
+			{Key: "Ctrl+S", Label: "Save"},
+			{Key: "Esc", Label: "Cancel"},
+		}
 	}
 }
 
@@ -1815,39 +1261,43 @@ func (m model) deletePromptBanner() string {
 	return warningStyle.Render(fmt.Sprintf("Delete transaction: %s ($%s)? (y/n/Esc)", truncateText(m.deleteTransactionDesc, 30), m.deleteTransactionAmount))
 }
 
-// Template field styling and error rendering functions
-
-// getTemplateFieldStyle returns the appropriate style for template fields based on state
-func (m model) getTemplateFieldStyle(fieldName string, isActive bool, isEditing bool) lipgloss.Style {
-	// Check for validation errors and show red border if errors exist
-	if m.templateFieldErrors != nil {
-		if _, hasError := m.templateFieldErrors[fieldName]; hasError {
-			if isEditing {
-				return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("1")).Padding(0, 1).Width(30) // Red editing
-			}
-			if isActive {
-				return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("1")).Padding(0, 1).Width(30) // Red active
-			}
-			return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("1")).Padding(0, 1).Width(30) // Red default
-		}
+// templateForm builds the CSV template form fields. Error text is keyed by field name in templateFieldErrors.
+func (m model) templateForm() formDisplay {
+	categoryValue := "Not specified"
+	if m.isEditingTemplateCategory {
+		categoryValue = m.editingTemplateCategoryStr
+	} else if m.newTemplate.CategoryColumn != nil {
+		categoryValue = fmt.Sprintf("%d", *m.newTemplate.CategoryColumn)
 	}
 
-	// No validation errors - use standard styling
-	if isEditing {
-		return selectingFieldStyle
+	hasHeader := "No"
+	if m.newTemplate.HasHeader {
+		hasHeader = "Yes"
 	}
-	if isActive {
-		return activeFieldStyle
-	}
-	return formFieldStyle
-}
 
-// renderTemplateFieldError renders inline error messages for template fields
-func (m model) renderTemplateFieldError(fieldName string) string {
-	if m.templateFieldErrors != nil {
-		if errorMsg, hasError := m.templateFieldErrors[fieldName]; hasError {
-			return lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("  └─ "+errorMsg) + "\n"
-		}
+	postDate := fmt.Sprintf("%d", m.newTemplate.PostDateColumn)
+	if m.isEditingTemplatePostDate {
+		postDate = m.editingTemplatePostDateStr
 	}
-	return ""
+	amount := fmt.Sprintf("%d", m.newTemplate.AmountColumn)
+	if m.isEditingTemplateAmount {
+		amount = m.editingTemplateAmountStr
+	}
+	desc := fmt.Sprintf("%d", m.newTemplate.DescColumn)
+	if m.isEditingTemplateDesc {
+		desc = m.editingTemplateDescStr
+	}
+	name := m.newTemplate.Name
+	if m.isEditingTemplateName {
+		name = m.editingTemplateNameStr
+	}
+
+	return formDisplay{Sections: []formSection{{Fields: []formField{
+		{Label: "Template Name:", Value: name, Active: m.createField == templateName, Editing: m.isEditingTemplateName, Error: m.templateFieldErrors["name"]},
+		{Label: "Post Date Column Index:", Value: postDate, Active: m.createField == templatePostDate, Editing: m.isEditingTemplatePostDate, Error: m.templateFieldErrors["postdate"]},
+		{Label: "Amount Column Index:", Value: amount, Active: m.createField == templateAmount, Editing: m.isEditingTemplateAmount, Error: m.templateFieldErrors["amount"]},
+		{Label: "Description Column Index:", Value: desc, Active: m.createField == templateDesc, Editing: m.isEditingTemplateDesc, Error: m.templateFieldErrors["description"]},
+		{Label: "Category Column Index (optional):", Value: categoryValue, Active: m.createField == templateCategory, Editing: m.isEditingTemplateCategory, Error: m.templateFieldErrors["category"]},
+		{Label: "Has Header:", Value: hasHeader, Active: m.createField == templateHeader},
+	}}}}
 }

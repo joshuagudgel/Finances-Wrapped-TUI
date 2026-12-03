@@ -12,7 +12,6 @@ const (
 	csvTemplateView                   = 7
 	createTemplateView                = 8
 	categoryView                      = 9
-	createCategoryView                = 10
 	bulkEditView                      = 11
 	bankStatementView                 = 12
 	statementOverlapView              = 13
@@ -63,8 +62,6 @@ const (
 
 // Category and bulk edit field constants
 const (
-	createCategoryName uint = iota
-	createCategoryDisplayName
 	bulkEditAmount uint = iota
 	bulkEditDescription
 	bulkEditDate

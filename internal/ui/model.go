@@ -75,17 +75,13 @@ type model struct {
 	templateValidationNotification string
 
 	// Category management
-	categoryIndex       int
-	selectedCategory    string
-	newCategory         types.Category
-	createCategoryField uint
-	categoryMessage     string
+	categoryIndex    int
+	selectedCategory string
+	categoryMessage  string
 
-	// Category creation editing state
-	isEditingCategoryName         bool
-	isEditingCategoryDisplayName  bool
-	editingCategoryNameStr        string
-	editingCategoryDisplayNameStr string
+	// Category editing state
+	isEditingCategoryName  bool
+	editingCategoryNameStr string
 
 	// Split transaction fields
 	isSplitMode    bool
@@ -324,8 +320,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.handleCategoryEditView(key)
 		case categoryCreateView:
 			return m.handleCategoryCreateView(key)
-		case createCategoryView:
-			return m.handleCreateCategoryView(key)
 		case bulkEditView:
 			return m.handleBulkEditView(key)
 		case bankStatementView:
