@@ -47,9 +47,17 @@ type formDisplay struct {
 }
 
 func (f formField) style() lipgloss.Style {
-	switch {
-	case f.Error != "":
+	if f.Error != "" {
+		if f.Editing {
+			return editingErrorFieldStyle
+		}
+		if f.Active {
+			return activeErrorFieldStyle
+		}
 		return errorFieldStyle
+	}
+
+	switch {
 	case f.Editing:
 		return selectingFieldStyle
 	case f.Active:

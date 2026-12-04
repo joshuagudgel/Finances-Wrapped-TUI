@@ -23,13 +23,44 @@ var (
 	headerStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("99"))
 
 	// Edit form styles
-	formLabelStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("99")).Width(15)
-	formFieldStyle   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1).Width(30)
-	activeFieldStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("99")).Padding(0, 1).Width(30)
+	inactiveFieldBackgroundColor = lipgloss.Color("236")
+	activeFieldBackgroundColor   = lipgloss.Color("24")
+	editingFieldBackgroundColor  = lipgloss.Color("31")
+	errorFieldBackgroundColor    = lipgloss.Color("124")
+	activeErrorFieldBackgroundColor = lipgloss.Color("160")
+	editingErrorFieldBackgroundColor = lipgloss.Color("196")
 
-	// Selection mode indicators (add these)
-	selectingFieldStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("208")).Padding(0, 1).Width(30) // Orange border for selecting
-	errorFieldStyle     = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("9")).Padding(0, 1).Width(30)   // Red border for validation errors
+	formLabelStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("99")).Width(15)
+	formFieldStyle = lipgloss.NewStyle().
+			Background(inactiveFieldBackgroundColor).
+			Foreground(lipgloss.Color("255")).
+			Padding(0, 1).Width(30)
+	activeFieldStyle = lipgloss.NewStyle().
+				Background(activeFieldBackgroundColor).
+				Foreground(lipgloss.Color("255")).
+				Padding(0, 1).Width(30)
+	selectingFieldStyle = lipgloss.NewStyle().
+				Background(editingFieldBackgroundColor).
+				Foreground(lipgloss.Color("255")).
+				Padding(0, 1).Width(30)
+	errorFieldStyle = lipgloss.NewStyle().
+			Background(errorFieldBackgroundColor).
+			Foreground(lipgloss.Color("255")).
+			Padding(0, 1).Width(30)
+	activeErrorFieldStyle = lipgloss.NewStyle().
+				Background(activeErrorFieldBackgroundColor).
+				Foreground(lipgloss.Color("255")).
+				Padding(0, 1).Width(30)
+	editingErrorFieldStyle = lipgloss.NewStyle().
+					Background(editingErrorFieldBackgroundColor).
+					Foreground(lipgloss.Color("255")).
+					Padding(0, 1).Width(30)
+	errorMessageStyle = lipgloss.NewStyle().
+				Border(lipgloss.RoundedBorder()).
+				BorderForeground(lipgloss.Color("9")).
+				Background(errorFieldBackgroundColor).
+				Foreground(lipgloss.Color("255")).
+				Padding(0, 1).Width(30)
 
 	// Notification styles
 	notificationStyle = lipgloss.NewStyle().Background(lipgloss.Color("196")).Foreground(lipgloss.Color("15")).Padding(0, 1).MarginBottom(1)
@@ -823,7 +854,7 @@ func (m model) renderAnalyticsView() string {
 
 	// Show any error messages
 	if m.analyticsMessage != "" {
-		s += errorFieldStyle.Render(m.analyticsMessage) + "\n\n"
+		s += errorMessageStyle.Render(m.analyticsMessage) + "\n\n"
 	}
 
 	// Date range inputs

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestFormFieldShowsErrorLine(t *testing.T) {
@@ -14,6 +16,58 @@ func TestFormFieldShowsErrorLine(t *testing.T) {
 	}
 	if out := (formField{Label: "Amount:", Value: "12"}).render(); strings.Contains(out, "⚠") {
 		t.Errorf("did not expect error line without Error, got:\n%s", out)
+	}
+}
+
+func TestFormFieldBackgroundMatchesState(t *testing.T) {
+	tests := []struct {
+		name string
+		field formField
+		want lipgloss.Color
+	}{
+		{name: "inactive", want: inactiveFieldBackgroundColor},
+		{name: "active", field: formField{Active: true}, want: activeFieldBackgroundColor},
+		{name: "editing", field: formField{Editing: true}, want: editingFieldBackgroundColor},
+		{name: "error", field: formField{Error: "invalid"}, want: errorFieldBackgroundColor},
+		{name: "selected error", field: formField{Active: true, Error: "invalid"}, want: activeErrorFieldBackgroundColor},
+		{name: "editing error", field: formField{Editing: true, Error: "invalid"}, want: editingErrorFieldBackgroundColor},
+		{name: "editing selected error", field: formField{Active: true, Editing: true, Error: "invalid"}, want: editingErrorFieldBackgroundColor},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.field.style().GetBackground(); got != tt.want {
+				t.Errorf("background = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFormFieldStateBackgroundsAreDistinct(t *testing.T) {
+	colors := []lipgloss.Color{
+		inactiveFieldBackgroundColor,
+		activeFieldBackgroundColor,
+		editingFieldBackgroundColor,
+		errorFieldBackgroundColor,
+		activeErrorFieldBackgroundColor,
+		editingErrorFieldBackgroundColor,
+	}
+	for i, color := range colors {
+		for _, other := range colors[i+1:] {
+			if color == other {
+				t.Errorf("field state backgrounds must be distinct: %v", colors)
+				return
+			}
+		}
+	}
+}
+
+func TestFormFieldHasNoBorder(t *testing.T) {
+	out := (formField{Label: "Amount:", Value: "12"}).render()
+	for _, border := range []string{"╭", "╮", "╰", "╯", "─", "│"} {
+		if strings.Contains(out, border) {
+			t.Errorf("form field should not render border character %q: %s", border, out)
+		}
 	}
 }
 
