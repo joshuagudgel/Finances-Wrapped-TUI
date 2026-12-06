@@ -4,9 +4,7 @@ import (
 	"budget-tracker-tui/internal/ml"
 	"budget-tracker-tui/internal/types"
 	"fmt"
-	"math"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -217,7 +215,7 @@ func (cp *CSVParser) parseTransactionFromTemplate(fields []string, template *typ
 }
 
 // assignCategory determines the appropriate category using ML-first approach
-func (cp *CSVParser) assignCategory(description string, amount float64, template *types.CSVTemplate, fields []string, defaultCategoryId int64) int64 {
+func (cp *CSVParser) assignCategory(description string, amount int64, template *types.CSVTemplate, fields []string, defaultCategoryId int64) int64 {
 	// Step 1: Try ML prediction if available
 	if cp.mlCategorizer != nil {
 		prediction := cp.mlCategorizer.PredictCategory(description, amount)
@@ -256,7 +254,7 @@ func (cp *CSVParser) checkForDuplicate(tx types.Transaction, allTransactions []t
 	importCount := 0
 	for _, importTx := range allTransactions {
 		if time.Time.Equal(importTx.Date, tx.Date) &&
-			math.Abs(importTx.Amount-tx.Amount) < 0.01 &&
+			importTx.Amount == tx.Amount &&
 			importTx.Description == tx.Description {
 			importCount++
 		}
@@ -268,7 +266,7 @@ func (cp *CSVParser) checkForDuplicate(tx types.Transaction, allTransactions []t
 	previousNewCount := 0
 	for _, newTx := range processedNew {
 		if time.Time.Equal(newTx.Date, tx.Date) &&
-			math.Abs(newTx.Amount-tx.Amount) < 0.01 &&
+			newTx.Amount == tx.Amount &&
 			newTx.Description == tx.Description {
 			previousNewCount++
 		}
@@ -310,25 +308,9 @@ func (cp *CSVParser) ParseCSVLine(line, delimiter string) []string {
 	return fields
 }
 
-// ParseAmount parses a currency string into a float64
-func (cp *CSVParser) ParseAmount(amountStr string) (float64, error) {
-	// Remove currency symbols and whitespace
-	cleaned := strings.TrimSpace(amountStr)
-	cleaned = strings.ReplaceAll(cleaned, "$", "")
-	cleaned = strings.ReplaceAll(cleaned, ",", "")
-
-	// Handle negative amounts in parentheses (e.g., "(50.00)")
-	if strings.HasPrefix(cleaned, "(") && strings.HasSuffix(cleaned, ")") {
-		cleaned = "-" + strings.Trim(cleaned, "()")
-	}
-
-	// Parse as float
-	amount, err := strconv.ParseFloat(cleaned, 64)
-	if err != nil {
-		return 0, fmt.Errorf("invalid amount format: %s", amountStr)
-	}
-
-	return amount, nil
+// ParseAmount parses a currency string into cents.
+func (cp *CSVParser) ParseAmount(amountStr string) (int64, error) {
+	return types.ParseAmount(amountStr)
 }
 
 // categorizeError determines the type of parsing error

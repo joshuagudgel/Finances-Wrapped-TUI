@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"budget-tracker-tui/internal/types"
 	"fmt"
 	"strconv"
 	"time"
@@ -78,7 +79,7 @@ func (m *model) loadAnalyticsData() {
 	for _, spending := range categorySpending {
 		rows = append(rows, table.Row{
 			spending.CategoryName,
-			fmt.Sprintf("$%.2f", spending.Amount),
+			fmt.Sprintf("$%s", types.FormatAmount(spending.Amount)),
 			fmt.Sprintf("%.1f%%", spending.Percentage),
 			strconv.Itoa(spending.TransactionCount),
 		})

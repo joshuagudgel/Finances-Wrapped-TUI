@@ -584,32 +584,32 @@ func TestParseAmount(t *testing.T) {
 	tests := []struct {
 		name        string
 		amountStr   string
-		expected    float64
+		expected    int64
 		expectError bool
 		errorMsg    string
 	}{
 		// Basic positive amounts
-		{name: "simple positive amount", amountStr: "123.45", expected: 123.45},
-		{name: "whole number", amountStr: "100", expected: 100.0},
-		{name: "amount with leading zero", amountStr: "0.50", expected: 0.50},
+		{name: "simple positive amount", amountStr: "123.45", expected: 12345},
+		{name: "whole number", amountStr: "100", expected: 10000},
+		{name: "amount with leading zero", amountStr: "0.50", expected: 50},
 
 		// Currency symbols
-		{name: "amount with dollar sign", amountStr: "$123.45", expected: 123.45},
-		{name: "amount with dollar and comma", amountStr: "$1,234.56", expected: 1234.56},
-		{name: "amount with multiple commas", amountStr: "$12,345,678.90", expected: 12345678.90},
+		{name: "amount with dollar sign", amountStr: "$123.45", expected: 12345},
+		{name: "amount with dollar and comma", amountStr: "$1,234.56", expected: 123456},
+		{name: "amount with multiple commas", amountStr: "$12,345,678.90", expected: 1234567890},
 
 		// Negative amounts (parentheses format)
-		{name: "parentheses negative", amountStr: "(123.45)", expected: -123.45},
-		{name: "parentheses with dollar", amountStr: "$(123.45)", expected: -123.45},
-		{name: "parentheses with comma", amountStr: "$(1,234.56)", expected: -1234.56},
+		{name: "parentheses negative", amountStr: "(123.45)", expected: -12345},
+		{name: "parentheses with dollar", amountStr: "$(123.45)", expected: -12345},
+		{name: "parentheses with comma", amountStr: "$(1,234.56)", expected: -123456},
 
 		// Whitespace handling
-		{name: "amount with spaces", amountStr: " 123.45 ", expected: 123.45},
-		{name: "dollar with spaces", amountStr: " $123.45 ", expected: 123.45},
+		{name: "amount with spaces", amountStr: " 123.45 ", expected: 12345},
+		{name: "dollar with spaces", amountStr: " $123.45 ", expected: 12345},
 
 		// Edge cases
-		{name: "zero amount", amountStr: "0.00", expected: 0.0},
-		{name: "single cent", amountStr: "0.01", expected: 0.01},
+		{name: "zero amount", amountStr: "0.00", expected: 0},
+		{name: "single cent", amountStr: "0.01", expected: 1},
 
 		// Error cases - adjust expectations to match implementation
 		{name: "empty string", amountStr: "", expectError: true, errorMsg: "invalid amount format"},
@@ -617,6 +617,7 @@ func TestParseAmount(t *testing.T) {
 		{name: "multiple decimal points", amountStr: "123.45.67", expectError: true, errorMsg: "invalid amount format"},
 		{name: "invalid currency format", amountStr: "£123.45", expectError: true, errorMsg: "invalid amount format"},
 		{name: "unclosed parentheses", amountStr: "(123.45", expectError: true, errorMsg: "invalid amount format"},
+		{name: "fractional cent", amountStr: "1.001", expectError: true, errorMsg: "more than 2 decimal places"},
 	}
 
 	store, conn := setupTestCSVTemplateStore(t)
@@ -636,7 +637,7 @@ func TestParseAmount(t *testing.T) {
 				if err != nil {
 					t.Errorf("Unexpected error: %v", err)
 				} else if actual != tt.expected {
-					t.Errorf("Expected %.2f, got %.2f", tt.expected, actual)
+					t.Errorf("Expected %d, got %d", tt.expected, actual)
 				}
 			}
 		})
@@ -1104,16 +1105,16 @@ func TestParseCSVTransactions(t *testing.T) {
 			expectedCount: 3,
 			validate: func(t *testing.T, transactions []types.Transaction) {
 				// Check first transaction
-				if transactions[0].Amount != 100.50 {
-					t.Errorf("Transaction 0 amount: expected 100.50, got %.2f", transactions[0].Amount)
+				if transactions[0].Amount != 10050 {
+					t.Errorf("Transaction 0 amount: expected 10050 cents, got %d", transactions[0].Amount)
 				}
 				if transactions[0].Description != "Store Purchase" {
 					t.Errorf("Transaction 0 description: expected 'Store Purchase', got '%s'", transactions[0].Description)
 				}
 
 				// Check negative amount (refund)
-				if transactions[2].Amount != -50.00 {
-					t.Errorf("Transaction 2 amount: expected -50.00, got %.2f", transactions[2].Amount)
+				if transactions[2].Amount != -5000 {
+					t.Errorf("Transaction 2 amount: expected -5000 cents, got %d", transactions[2].Amount)
 				}
 				if transactions[2].Description != "Refund" {
 					t.Errorf("Transaction 2 description: expected 'Refund', got '%s'", transactions[2].Description)
@@ -1137,8 +1138,8 @@ func TestParseCSVTransactions(t *testing.T) {
 			expectedCount: 2,
 			validate: func(t *testing.T, transactions []types.Transaction) {
 				// Check currency symbol parsing - fix expected amount parsing
-				if transactions[0].Amount != 1.00 { // "$1,234.56" may parse as "$1" then ",234.56"
-					t.Errorf("Transaction 0 amount: expected 1.00, got %.2f", transactions[0].Amount)
+				if transactions[0].Amount != 100 { // "$1,234.56" may parse as "$1" then ",234.56"
+					t.Errorf("Transaction 0 amount: expected 100 cents, got %d", transactions[0].Amount)
 				}
 				// Description should be "234.56" due to CSV parsing issue
 				if transactions[0].Description != "234.56" {
@@ -1187,8 +1188,8 @@ func TestParseCSVTransactions(t *testing.T) {
 			expectedCount: 2,
 			validate: func(t *testing.T, transactions []types.Transaction) {
 				// Basic validation that parsing worked
-				if transactions[0].Amount != 100.50 {
-					t.Errorf("Transaction 0 amount: expected 100.50, got %.2f", transactions[0].Amount)
+				if transactions[0].Amount != 10050 {
+					t.Errorf("Transaction 0 amount: expected 10050 cents, got %d", transactions[0].Amount)
 				}
 			},
 		},

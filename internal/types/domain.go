@@ -10,7 +10,7 @@ import (
 type Transaction struct {
 	Id              int64     `db:"id"`
 	ParentId        *int64    `db:"parent_id"`
-	Amount          float64   `db:"amount"`
+	Amount          int64     `db:"amount"` // cents
 	Description     string    `db:"description"`
 	RawDescription  string    `db:"raw_description"`
 	Date            time.Time `db:"date"`

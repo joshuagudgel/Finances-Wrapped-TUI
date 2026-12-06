@@ -463,13 +463,6 @@ func (m *model) validateBulkEditData() {
 		}
 	}
 
-	// Parse amount if not placeholder
-	if !m.bulkAmountIsPlaceholder && m.bulkAmountValue != "" {
-		if amount, err := m.validator.Amount.ParseAmount(m.bulkAmountValue); err == nil {
-			tempTx.Amount = amount
-		}
-	}
-
 	// Find category ID from display name if not placeholder
 	if !m.bulkCategoryIsPlaceholder && m.bulkCategoryValue != "" {
 		if category := m.store.Categories.GetCategoryByDisplayName(m.bulkCategoryValue); category != nil {
@@ -483,7 +476,7 @@ func (m *model) validateBulkEditData() {
 	m.validationNotification = ""
 
 	if !m.bulkAmountIsPlaceholder {
-		if err := m.validator.ValidateField(&tempTx, "amount", categories); err != nil {
+		if _, err := m.validator.Amount.ParseAmount(m.bulkAmountValue); err != nil {
 			m.fieldErrors["amount"] = err.Error()
 			m.hasValidationErrors = true
 		}

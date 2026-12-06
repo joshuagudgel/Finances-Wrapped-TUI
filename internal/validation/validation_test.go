@@ -12,16 +12,15 @@ func TestAmountValidator(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		amount      float64
+		amount      int64
 		expectError bool
 		errorMsg    string
 	}{
-		{"Valid positive amount", 123.45, false, ""},
-		{"Valid negative amount", -50.99, false, ""},
+		{"Valid positive amount", 12345, false, ""},
+		{"Valid negative amount", -5099, false, ""},
 		{"Zero amount", 0, true, "amount cannot be zero"},
-		{"Too many decimals", 123.456, true, "amount cannot have more than 2 decimal places"},
-		{"Valid single decimal", 99.9, false, ""},
-		{"Valid whole number", 100, false, ""},
+		{"Valid single decimal", 9990, false, ""},
+		{"Valid whole number", 10000, false, ""},
 	}
 
 	for _, tt := range tests {
@@ -196,7 +195,7 @@ func TestTransactionValidation(t *testing.T) {
 	}
 
 	validTransaction := &types.Transaction{
-		Amount:      123.45,
+		Amount:      12345,
 		Description: "Coffee purchase",
 		Date:        time.Date(2023, 12, 31, 0, 0, 0, 0, time.UTC),
 		CategoryId:  1, // Food category

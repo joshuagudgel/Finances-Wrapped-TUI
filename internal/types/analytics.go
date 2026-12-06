@@ -3,9 +3,9 @@ package types
 // AnalyticsSummary represents aggregated transaction data for reporting
 type AnalyticsSummary struct {
 	DateRange         string
-	TotalIncome       float64
-	TotalExpenses     float64
-	NetAmount         float64
+	TotalIncome       int64 // cents
+	TotalExpenses     int64 // cents
+	NetAmount         int64 // cents
 	TransactionCount  int
 	CategoryBreakdown []CategorySpending
 }
@@ -13,7 +13,7 @@ type AnalyticsSummary struct {
 // CategorySpending represents spending breakdown by category
 type CategorySpending struct {
 	CategoryName     string
-	Amount           float64
+	Amount           int64 // cents
 	Percentage       float64
 	TransactionCount int
 }

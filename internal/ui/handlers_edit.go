@@ -2,7 +2,6 @@ package ui
 
 import (
 	"log"
-	"strconv"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -75,7 +74,7 @@ func (m model) handleSaveTransaction() (tea.Model, tea.Cmd) {
 
 	// Validate and save amount from edit string with proper formatting
 	if m.editField == editAmount && m.editAmountStr != "" {
-		if amount, err := strconv.ParseFloat(m.editAmountStr, 64); err == nil {
+		if amount, err := m.validator.Amount.ParseAmount(m.editAmountStr); err == nil {
 			m.currTransaction.Amount = amount
 		}
 	}

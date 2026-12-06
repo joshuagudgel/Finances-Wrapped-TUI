@@ -1,11 +1,15 @@
 package database
 
 import (
+	"budget-tracker-tui/internal/types"
+	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	_ "modernc.org/sqlite"
 )
@@ -64,6 +68,9 @@ func NewConnection() (*Connection, error) {
 			db.Close()
 			return nil, fmt.Errorf("failed to initialize database schema: %w", err)
 		}
+	} else if err := conn.migrateAmounts(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 
 	return conn, nil
@@ -129,11 +136,153 @@ func (c *Connection) InitializeSchema() error {
 // GetSchemaVersion returns the current schema version
 func (c *Connection) GetSchemaVersion() (int, error) {
 	var version int
-	err := c.DB.QueryRow("SELECT version FROM schema_version ORDER BY applied_at DESC LIMIT 1").Scan(&version)
+	err := c.DB.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&version)
 	if err != nil {
 		return 0, fmt.Errorf("failed to get schema version: %w", err)
 	}
 	return version, nil
+}
+
+// migrateAmounts converts version 1 dollar amounts to integer cents atomically.
+func (c *Connection) migrateAmounts() (resultErr error) {
+	ctx := context.Background()
+	conn, err := c.DB.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+		return err
+	}
+	defer func() {
+		if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = ON"); err != nil {
+			resultErr = errors.Join(resultErr, fmt.Errorf("restore foreign keys: %w", err))
+		}
+	}()
+
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var version int
+	if err := tx.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&version); err != nil {
+		return fmt.Errorf("read schema version: %w", err)
+	}
+	if version == 2 {
+		return tx.Commit()
+	}
+	if version != 1 {
+		return fmt.Errorf("unsupported schema version %d", version)
+	}
+	var sequence int64
+	if err := tx.QueryRow("SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'transactions'), 0)").Scan(&sequence); err != nil {
+		return fmt.Errorf("read transaction sequence: %w", err)
+	}
+	rows, err := tx.Query("SELECT id, amount FROM transactions")
+	if err != nil {
+		return fmt.Errorf("read existing amounts: %w", err)
+	}
+	type convertedAmount struct{ id, cents int64 }
+	var amounts []convertedAmount
+	for rows.Next() {
+		var id int64
+		var raw interface{}
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return fmt.Errorf("read transaction amount: %w", err)
+		}
+		var text string
+		switch value := raw.(type) {
+		case int64:
+			text = strconv.FormatInt(value, 10)
+		case float64:
+			text = strconv.FormatFloat(value, 'f', -1, 64)
+		default:
+			rows.Close()
+			return fmt.Errorf("transaction %d has a non-numeric amount", id)
+		}
+		cents, err := types.ParseAmount(text)
+		if err != nil || cents == 0 {
+			rows.Close()
+			return fmt.Errorf("transaction %d has an amount that cannot be converted exactly to cents", id)
+		}
+		amounts = append(amounts, convertedAmount{id, cents})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	const create = `
+	CREATE TABLE transactions_new (
+	    id INTEGER PRIMARY KEY AUTOINCREMENT,
+	    parent_id INTEGER,
+	    amount INTEGER NOT NULL,
+	    description TEXT NOT NULL,
+	    raw_description TEXT,
+	    date DATE NOT NULL,
+	    category_id INTEGER NOT NULL,
+	    transaction_type TEXT DEFAULT 'expense',
+	    is_split BOOLEAN NOT NULL DEFAULT 0,
+	    statement_id INTEGER,
+	    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	    FOREIGN KEY (parent_id) REFERENCES transactions(id) ON DELETE CASCADE,
+	    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
+	    FOREIGN KEY (statement_id) REFERENCES bank_statements(id) ON DELETE SET NULL,
+	    CHECK (typeof(amount) = 'integer' AND amount != 0),
+	    CHECK (length(description) > 0),
+	    CHECK (transaction_type IN ('expense', 'income', 'transfer')),
+	    CHECK (is_split IN (0, 1))
+	);
+	INSERT INTO transactions_new SELECT id, parent_id, 1,
+	    description, raw_description, date, category_id, transaction_type, is_split,
+	    statement_id, created_at, updated_at FROM transactions;`
+	if _, err := tx.Exec(create); err != nil {
+		return fmt.Errorf("copy transactions: %w", err)
+	}
+	for _, amount := range amounts {
+		if _, err := tx.Exec("UPDATE transactions_new SET amount = ? WHERE id = ?", amount.cents, amount.id); err != nil {
+			return fmt.Errorf("convert transaction %d: %w", amount.id, err)
+		}
+	}
+	const finish = `
+	DROP TABLE transactions;
+	ALTER TABLE transactions_new RENAME TO transactions;
+	CREATE INDEX idx_transactions_date ON transactions(date);
+	CREATE INDEX idx_transactions_category ON transactions(category_id);
+	CREATE INDEX idx_transactions_statement ON transactions(statement_id);
+	CREATE INDEX idx_transactions_parent ON transactions(parent_id);
+	CREATE TRIGGER update_transactions_updated_at AFTER UPDATE ON transactions
+	FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+	BEGIN
+	    UPDATE transactions SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+	END;
+	INSERT INTO schema_version (version) VALUES (2);`
+	if _, err := tx.Exec(finish); err != nil {
+		return fmt.Errorf("convert transactions to cents: %w", err)
+	}
+	if _, err := tx.Exec(`INSERT INTO sqlite_sequence (name, seq)
+			SELECT 'transactions', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'transactions');
+			UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'transactions'`, sequence, sequence); err != nil {
+		return fmt.Errorf("restore transaction sequence: %w", err)
+	}
+	rows, err = tx.Query("PRAGMA foreign_key_check")
+	if err != nil {
+		return err
+	}
+	hasViolation := rows.Next()
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if hasViolation {
+		return fmt.Errorf("foreign key check failed after amount conversion")
+	}
+	return tx.Commit()
 }
 
 // Close closes the database connection

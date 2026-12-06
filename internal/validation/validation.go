@@ -2,9 +2,6 @@ package validation
 
 import (
 	"fmt"
-	"math"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,34 +12,25 @@ import (
 type AmountValidator struct{}
 
 // Validate validates an amount value
-func (av AmountValidator) Validate(amount float64) error {
+func (av AmountValidator) Validate(amount int64) error {
 	// Check for zero amount
 	if amount == 0 {
 		return fmt.Errorf("amount cannot be zero")
-	}
-
-	// Check for max 2 decimal places
-	rounded := math.Round(amount*100) / 100
-	if math.Abs(amount-rounded) > 0.001 {
-		return fmt.Errorf("amount cannot have more than 2 decimal places")
 	}
 
 	return nil
 }
 
 // ParseAmount parses and validates an amount string
-func (av AmountValidator) ParseAmount(amountStr string) (float64, error) {
+func (av AmountValidator) ParseAmount(amountStr string) (int64, error) {
 	trimmed := strings.TrimSpace(amountStr)
 	if trimmed == "" {
 		return 0, fmt.Errorf("amount cannot be empty")
 	}
 
-	// Remove currency symbols and commas
-	cleaned := regexp.MustCompile(`[\$,]`).ReplaceAllString(trimmed, "")
-
-	amount, err := strconv.ParseFloat(cleaned, 64)
+	amount, err := types.ParseAmount(trimmed)
 	if err != nil {
-		return 0, fmt.Errorf("invalid amount format")
+		return 0, err
 	}
 
 	return amount, av.Validate(amount)

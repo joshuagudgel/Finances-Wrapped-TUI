@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"fmt"
+	"budget-tracker-tui/internal/types"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -50,7 +50,7 @@ func (m model) handleListView(key string) (tea.Model, tea.Cmd) {
 			m.pendingDeleteTx = true
 			m.deleteTransactionId = tx.Id
 			m.deleteTransactionDesc = tx.Description
-			m.deleteTransactionAmount = fmt.Sprintf("%.2f", tx.Amount)
+			m.deleteTransactionAmount = types.FormatAmount(tx.Amount)
 		}
 	case "y":
 		if m.pendingDeleteTx {

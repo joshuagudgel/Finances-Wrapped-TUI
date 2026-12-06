@@ -142,6 +142,9 @@ func TestMainStoreInit(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create fresh store for each test
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
 			store := NewStore()
 
 			// Call method under test
@@ -587,8 +590,8 @@ func TestMainStorePredictCategory(t *testing.T) {
 		name        string
 		setupData   func(*testing.T, *Store) // Setup categories and training data
 		description string
-		amount      float64
-		validate    func(*testing.T, *Store, string, float64, interface{}) // Generic interface for prediction
+		amount      int64
+		validate    func(*testing.T, *Store, string, int64, interface{}) // Generic interface for prediction
 	}{
 		{
 			name: "ML categorizer not initialized returns default category",
@@ -597,8 +600,8 @@ func TestMainStorePredictCategory(t *testing.T) {
 				store.MLCategorizer = nil
 			},
 			description: "Test Purchase",
-			amount:      100.50,
-			validate: func(t *testing.T, store *Store, description string, amount float64, predictionInterface interface{}) {
+			amount:      10050,
+			validate: func(t *testing.T, store *Store, description string, amount int64, predictionInterface interface{}) {
 				// Need to get the actual prediction type from ML package
 				// For now, validate basic behavior
 				defaultId := store.Categories.GetDefaultCategoryId()
@@ -623,8 +626,8 @@ func TestMainStorePredictCategory(t *testing.T) {
 				}
 			},
 			description: "Grocery Store Purchase",
-			amount:      85.75,
-			validate: func(t *testing.T, store *Store, description string, amount float64, predictionInterface interface{}) {
+			amount:      8575,
+			validate: func(t *testing.T, store *Store, description string, amount int64, predictionInterface interface{}) {
 				// Validate that a prediction was returned
 				// The specific prediction logic is tested in the ML package
 				// Here we just verify the Store method works correctly
@@ -717,6 +720,29 @@ func TestMainStoreIsHighConfidencePrediction(t *testing.T) {
 // ===========================
 
 // TestGetTransactionSummaryByDateRange tests analytics summary functionality
+func TestAnalyticsUseCents(t *testing.T) {
+	store, conn := setupTestMainStore(t)
+	defer teardownTestDB(t, conn)
+	date := time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC)
+	for _, tx := range []types.Transaction{
+		{Amount: 10001, Description: "Income", Date: date, CategoryId: 1, TransactionType: "income"},
+		{Amount: -101, Description: "Expense", Date: date, CategoryId: 1, TransactionType: "expense"},
+		{Amount: -1, Description: "Expense 2", Date: date, CategoryId: 1, TransactionType: "expense"},
+	} {
+		if err := store.Transactions.SaveTransaction(tx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	summary, err := store.GetTransactionSummaryByDateRange(date, date)
+	if err != nil || summary.TotalIncome != 10001 || summary.TotalExpenses != 102 || summary.NetAmount != 9899 {
+		t.Fatalf("summary = %+v, error = %v", summary, err)
+	}
+	spending, err := store.GetCategorySpendingByDateRange(date, date)
+	if err != nil || len(spending) != 1 || spending[0].Amount != 102 || spending[0].Percentage != 100 {
+		t.Fatalf("spending = %+v, error = %v", spending, err)
+	}
+}
+
 func TestMainStoreGetTransactionSummaryByDateRange(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -750,14 +776,14 @@ func TestMainStoreGetTransactionSummaryByDateRange(t *testing.T) {
 				// Create transactions within date range
 				transactions := []types.Transaction{
 					{
-						Amount:          100.50, // Income
+						Amount:          10050, // Income
 						Description:     "Salary",
 						Date:            time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
 						CategoryId:      categoryId,
 						TransactionType: "income",
 					},
 					{
-						Amount:          50.25, // Expense
+						Amount:          5025, // Expense
 						Description:     "Groceries",
 						Date:            time.Date(2024, 1, 16, 0, 0, 0, 0, time.UTC),
 						CategoryId:      categoryId,
@@ -842,21 +868,21 @@ func TestMainStoreGetCategorySpendingByDateRange(t *testing.T) {
 				// Create transactions in different categories
 				transactions := []types.Transaction{
 					{
-						Amount:          50.25,
+						Amount:          5025,
 						Description:     "Supermarket",
 						Date:            time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
 						CategoryId:      groceryCategoryId,
 						TransactionType: "expense",
 					},
 					{
-						Amount:          30.75,
+						Amount:          3075,
 						Description:     "Gas Station",
 						Date:            time.Date(2024, 1, 16, 0, 0, 0, 0, time.UTC),
 						CategoryId:      gasCategoryId,
 						TransactionType: "expense",
 					},
 					{
-						Amount:          25.00,
+						Amount:          2500,
 						Description:     "Grocery Store",
 						Date:            time.Date(2024, 1, 17, 0, 0, 0, 0, time.UTC),
 						CategoryId:      groceryCategoryId,

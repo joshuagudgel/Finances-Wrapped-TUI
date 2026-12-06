@@ -15,7 +15,7 @@ type TransactionStoreInterface interface {
 	GetTransactionByID(id int64) *types.Transaction
 	SaveTransaction(transaction types.Transaction) error
 	DeleteTransaction(id int64) error
-	FindDuplicateTransactions(date string, amount float64, description string) ([]types.Transaction, error)
+	FindDuplicateTransactions(date string, amount int64, description string) ([]types.Transaction, error)
 
 	// Bulk Operations
 	ImportTransactionsFromCSV(transactions []types.Transaction, statementId int64) error
@@ -154,7 +154,7 @@ type MLCategorizerInterface interface {
 	GetStats() map[string]interface{}
 
 	// Prediction Operations
-	PredictCategory(description string, amount float64) ml.CategoryPrediction
+	PredictCategory(description string, amount int64) ml.CategoryPrediction
 	IsHighConfidence(prediction ml.CategoryPrediction) bool
 }
 

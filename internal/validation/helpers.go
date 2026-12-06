@@ -9,8 +9,8 @@ import (
 const (
 	MaxDescriptionLength = 255
 	MaxCategoryLength    = 100
-	MinAmountValue       = 0.01
-	MaxAmountValue       = 999999999.99
+	MinAmountValue       = 1           // cents
+	MaxAmountValue       = 99999999999 // cents
 )
 
 // Common date formats supported by the application

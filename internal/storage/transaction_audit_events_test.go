@@ -105,7 +105,7 @@ func TestRecordEvent(t *testing.T) {
 	statementId := createTestBankStatement(t, conn, "test.csv")
 
 	// Create and save a test transaction
-	tx := createTestTransaction(100.00, "Test Transaction", categoryId)
+	tx := createTestTransaction(10000, "Test Transaction", categoryId)
 	tx.StatementId = statementId
 	err := store.Transactions.SaveTransaction(tx)
 	if err != nil {
@@ -243,21 +243,21 @@ func TestGetCategoryEditEvents(t *testing.T) {
 	statementId := createTestBankStatement(t, conn, "test.csv")
 
 	// Create and save test transactions
-	tx1 := createTestTransaction(100.00, "Transaction 1", categoryId)
+	tx1 := createTestTransaction(10000, "Transaction 1", categoryId)
 	tx1.StatementId = statementId
 	err := store.Transactions.SaveTransaction(tx1)
 	if err != nil {
 		t.Fatalf("Failed to save test transaction 1: %v", err)
 	}
 
-	tx2 := createTestTransaction(200.00, "Transaction 2", categoryId)
+	tx2 := createTestTransaction(20000, "Transaction 2", categoryId)
 	tx2.StatementId = statementId
 	err = store.Transactions.SaveTransaction(tx2)
 	if err != nil {
 		t.Fatalf("Failed to save test transaction 2: %v", err)
 	}
 
-	tx3 := createTestTransaction(300.00, "Transaction 3", categoryId)
+	tx3 := createTestTransaction(30000, "Transaction 3", categoryId)
 	tx3.StatementId = statementId
 	err = store.Transactions.SaveTransaction(tx3)
 	if err != nil {

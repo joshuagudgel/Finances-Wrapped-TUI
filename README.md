@@ -41,6 +41,8 @@ Upload bank statements, organize transactions and generate spending summaries th
 - **Backup & Restore**: Save and restore transaction data to/from saved states
 - **Undo Operations**: Complete undo functionality for imports and bulk operations
 - **Data Persistence**: SQLite-based storage in the user's home directory
+- **Amounts**: Transaction amounts are stored as integer cents; the UI and CSV imports use dollar values with up to two decimal places. Existing databases and restored older snapshots are upgraded automatically. If an old amount has fractions of a cent or exceeds the supported range, the upgrade stops without changing the database; correct the amount before retrying.
+  - Audit-event JSON snapshots retain dollar-valued amounts for compatibility with existing audit history.
 - **Error Handling**: Graceful error handling with user-friendly messages
 - **User Preferences**: Persistent application settings for enhanced user experience
   - **Last Import Directory**: File picker remembers the last directory used for bank statement imports

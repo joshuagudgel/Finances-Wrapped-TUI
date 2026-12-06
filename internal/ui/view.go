@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -469,19 +468,25 @@ func (m model) bulkTextField(label, value string, isPlaceholder bool, placeholde
 
 
 func (m model) renderSplitView() string {
-	amountDisplay := fmt.Sprintf("$%.2f", m.currTransaction.Amount)
+	amountDisplay := "$" + types.FormatAmount(m.currTransaction.Amount)
 	if m.currTransaction.Amount < 0 {
-		amountDisplay = fmt.Sprintf("-$%.2f", -m.currTransaction.Amount)
+		amountDisplay = "-$" + strings.TrimPrefix(types.FormatAmount(m.currTransaction.Amount), "-")
 	}
 
-	total1, _ := strconv.ParseFloat(m.splitAmount1, 64)
-	total2, _ := strconv.ParseFloat(m.splitAmount2, 64)
-	remaining := m.currTransaction.Amount - total1 - total2
-	remainingDisplay := fmt.Sprintf("Remaining: $%.2f", remaining)
-	if remaining < 0 {
-		remainingDisplay = fmt.Sprintf("Remaining: -$%.2f", -remaining)
-	} else if remaining == 0 {
-		remainingDisplay = "✓ Balanced"
+	total1, _ := types.ParseAmount(m.splitAmount1)
+	total2, _ := types.ParseAmount(m.splitAmount2)
+	remaining, err := types.AddAmounts(m.currTransaction.Amount, -total1)
+	if err == nil {
+		remaining, err = types.AddAmounts(remaining, -total2)
+	}
+	remainingDisplay := "Remaining: amount too large"
+	if err == nil {
+		remainingDisplay = "Remaining: $" + types.FormatAmount(remaining)
+		if remaining < 0 {
+			remainingDisplay = "Remaining: -$" + strings.TrimPrefix(types.FormatAmount(remaining), "-")
+		} else if remaining == 0 {
+			remainingDisplay = "✓ Balanced"
+		}
 	}
 
 	sc := screen{
@@ -570,7 +575,7 @@ func (m model) splitFormFields(n int) []formField {
 }
 
 func (m model) renderNormalEditView() string {
-	amountValue := fmt.Sprintf("%.2f", m.currTransaction.Amount)
+	amountValue := types.FormatAmount(m.currTransaction.Amount)
 	if m.isEditingAmount && m.editingAmountStr != "" {
 		amountValue = m.editingAmountStr
 	}
@@ -877,9 +882,9 @@ func (m model) renderAnalyticsView() string {
 		s += headerStyle.Render("💰 Summary") + "\n"
 		s += fmt.Sprintf("Period: %s\n", m.analyticsSummary.DateRange)
 		s += fmt.Sprintf("Total Income:    %s\n",
-			successStyle.Render(fmt.Sprintf("$%.2f", m.analyticsSummary.TotalIncome)))
+			successStyle.Render("$" + types.FormatAmount(m.analyticsSummary.TotalIncome)))
 		s += fmt.Sprintf("Total Expenses:  %s\n",
-			warningStyle.Render(fmt.Sprintf("$%.2f", m.analyticsSummary.TotalExpenses)))
+			warningStyle.Render("$" + types.FormatAmount(m.analyticsSummary.TotalExpenses)))
 		s += fmt.Sprintf("Net Amount:      %s\n",
 			m.formatNetAmount(m.analyticsSummary.NetAmount))
 		s += fmt.Sprintf("Transactions:    %d\n\n", m.analyticsSummary.TransactionCount)
@@ -903,11 +908,11 @@ func (m model) renderAnalyticsView() string {
 }
 
 // formatNetAmount formats net amount with appropriate styling
-func (m model) formatNetAmount(amount float64) string {
+func (m model) formatNetAmount(amount int64) string {
 	if amount >= 0 {
-		return successStyle.Render(fmt.Sprintf("$%.2f", amount))
+		return successStyle.Render("$" + types.FormatAmount(amount))
 	} else {
-		return notificationStyle.Render(fmt.Sprintf("-$%.2f", -amount))
+		return notificationStyle.Render("-$" + strings.TrimPrefix(types.FormatAmount(amount), "-"))
 	}
 }
 
@@ -1230,7 +1235,7 @@ func (m model) transactionRows(txs []types.Transaction) []tableRow {
 			Cells: []tableCell{
 				{Text: formatDateForDisplay(t.Date.Format("2006-01-02"))},
 				{Text: t.Description},
-				{Text: fmt.Sprintf("%.2f", t.Amount)},
+				{Text: types.FormatAmount(t.Amount)},
 				{Text: m.getCategoryDisplayName(t.CategoryId)},
 				{Text: t.TransactionType},
 			},

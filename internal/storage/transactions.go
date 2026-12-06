@@ -351,10 +351,10 @@ func (ts *TransactionStore) logTransactionFieldChanges(oldTx, newTx *types.Trans
 	bankStatementId := newTx.StatementId
 
 	// Create pre and post snapshots (simplified JSON-like format for now)
-	preSnapshot := fmt.Sprintf("{\"amount\":%.2f,\"description\":\"%s\",\"category\":%d,\"type\":\"%s\"}",
-		oldTx.Amount, oldTx.Description, oldTx.CategoryId, oldTx.TransactionType)
-	postSnapshot := fmt.Sprintf("{\"amount\":%.2f,\"description\":\"%s\",\"category\":%d,\"type\":\"%s\"}",
-		newTx.Amount, newTx.Description, newTx.CategoryId, newTx.TransactionType)
+	preSnapshot := fmt.Sprintf("{\"amount\":%s,\"description\":\"%s\",\"category\":%d,\"type\":\"%s\"}",
+		types.FormatAmount(oldTx.Amount), oldTx.Description, oldTx.CategoryId, oldTx.TransactionType)
+	postSnapshot := fmt.Sprintf("{\"amount\":%s,\"description\":\"%s\",\"category\":%d,\"type\":\"%s\"}",
+		types.FormatAmount(newTx.Amount), newTx.Description, newTx.CategoryId, newTx.TransactionType)
 
 	auditEvent := &types.TransactionAuditEvent{
 		TransactionId:          newTx.Id,
@@ -415,15 +415,17 @@ func (ts *TransactionStore) SplitTransaction(parentId int64, splits []types.Tran
 			return fmt.Errorf("exactly 2 splits required")
 		}
 
-		var totalSplit float64
+		var totalSplit int64
 		for _, split := range splits {
-			totalSplit += split.Amount
+			var err error
+			totalSplit, err = types.AddAmounts(totalSplit, split.Amount)
+			if err != nil {
+				return err
+			}
 		}
 
-		// Use epsilon comparison for floating point
-		const epsilon = 0.01
-		if totalSplit-parent.Amount > epsilon || parent.Amount-totalSplit > epsilon {
-			return fmt.Errorf("split amounts (%.2f) don't match parent (%.2f)", totalSplit, parent.Amount)
+		if totalSplit != parent.Amount {
+			return fmt.Errorf("split amounts (%s) don't match parent (%s)", types.FormatAmount(totalSplit), types.FormatAmount(parent.Amount))
 		}
 
 		now := time.Now()
@@ -598,13 +600,13 @@ func (ts *TransactionStore) ImportTransactionsFromCSV(transactions []types.Trans
 }
 
 // FindDuplicateTransactions finds existing transactions that match date, amount, and description
-func (ts *TransactionStore) FindDuplicateTransactions(date string, amount float64, description string) ([]types.Transaction, error) {
+func (ts *TransactionStore) FindDuplicateTransactions(date string, amount int64, description string) ([]types.Transaction, error) {
 	query := `
 		SELECT id, parent_id, amount, description, raw_description, date, 
 		       category_id, transaction_type, is_split, 
 		       statement_id, created_at, updated_at 
 		FROM transactions 
-		WHERE date = ? AND ABS(amount - ?) < 0.01 AND description = ?
+		WHERE date = ? AND amount = ? AND description = ?
 		ORDER BY id
 	`
 
@@ -707,8 +709,8 @@ func (ts *TransactionStore) createImportAuditEvents(transactions []types.Transac
 		// Only create audit events for ML auto-categorized transactions
 		if source == types.SourceAuto {
 			// For auto-categorization, include the required fields
-			postSnapshotStr := fmt.Sprintf(`{"id":%d,"amount":%.2f,"description":"%s","category":%d,"type":"%s","date":"%s"}`,
-				actualTxId, tx.Amount, tx.Description, tx.CategoryId, tx.TransactionType, tx.Date.Format("2006-01-02"))
+			postSnapshotStr := fmt.Sprintf(`{"id":%d,"amount":%s,"description":"%s","category":%d,"type":"%s","date":"%s"}`,
+				actualTxId, types.FormatAmount(tx.Amount), tx.Description, tx.CategoryId, tx.TransactionType, tx.Date.Format("2006-01-02"))
 			postSnapshot = &postSnapshotStr
 
 			modReasonStr := types.ModReasonCategory

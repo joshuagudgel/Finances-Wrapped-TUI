@@ -373,7 +373,10 @@ func (s *Store) GetTransactionSummaryByDateRange(startDate, endDate time.Time) (
 		return nil, fmt.Errorf("failed to get transaction summary: %w", err)
 	}
 
-	summary.NetAmount = summary.TotalIncome - summary.TotalExpenses
+	summary.NetAmount, err = types.AddAmounts(summary.TotalIncome, -summary.TotalExpenses)
+	if err != nil {
+		return nil, fmt.Errorf("calculate net amount: %w", err)
+	}
 	summary.DateRange = fmt.Sprintf("%s to %s", startStr, endStr)
 
 	return &summary, nil
@@ -398,7 +401,7 @@ func (s *Store) GetCategorySpendingByDateRange(startDate, endDate time.Time) ([]
 	defer rows.Close()
 
 	var categorySpending []types.CategorySpending
-	var totalExpenses float64
+	var totalExpenses int64
 
 	// First pass: collect data and calculate total
 	for rows.Next() {
@@ -408,13 +411,16 @@ func (s *Store) GetCategorySpendingByDateRange(startDate, endDate time.Time) ([]
 			return nil, fmt.Errorf("failed to scan category spending: %w", err)
 		}
 		categorySpending = append(categorySpending, spending)
-		totalExpenses += spending.Amount
+		totalExpenses, err = types.AddAmounts(totalExpenses, spending.Amount)
+		if err != nil {
+			return nil, fmt.Errorf("calculate total expenses: %w", err)
+		}
 	}
 
 	// Second pass: calculate percentages
 	for i := range categorySpending {
 		if totalExpenses > 0 {
-			categorySpending[i].Percentage = (categorySpending[i].Amount / totalExpenses) * 100
+			categorySpending[i].Percentage = (float64(categorySpending[i].Amount) / float64(totalExpenses)) * 100
 		}
 	}
 
@@ -424,7 +430,7 @@ func (s *Store) GetCategorySpendingByDateRange(startDate, endDate time.Time) ([]
 // ML Categorization Methods
 
 // PredictCategory uses ML to predict the category for a transaction description
-func (s *Store) PredictCategory(description string, amount float64) ml.CategoryPrediction {
+func (s *Store) PredictCategory(description string, amount int64) ml.CategoryPrediction {
 	if s.MLCategorizer == nil {
 		// ML not initialized - return default category
 		return ml.CategoryPrediction{

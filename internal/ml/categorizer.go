@@ -21,7 +21,7 @@ type CategoryPrediction struct {
 // TrainingExample represents a labeled example for training
 type TrainingExample struct {
 	Description string    `json:"description"`
-	Amount      float64   `json:"amount"`
+	Amount      int64     `json:"amount"`
 	CategoryId  int64     `json:"categoryId"`
 	Timestamp   time.Time `json:"timestamp"`
 	Source      string    `json:"source"` // "user_edit", "split", etc.
@@ -102,7 +102,7 @@ func (ec *EmbeddingsCategorizer) Train(auditEvents []types.TransactionAuditEvent
 }
 
 // PredictCategory predicts the category for a new transaction using embeddings similarity
-func (ec *EmbeddingsCategorizer) PredictCategory(description string, amount float64) CategoryPrediction {
+func (ec *EmbeddingsCategorizer) PredictCategory(description string, amount int64) CategoryPrediction {
 	if len(ec.trainingExamples) == 0 {
 		// No training data - return default category with low confidence
 		return CategoryPrediction{
@@ -184,7 +184,7 @@ func (ec *EmbeddingsCategorizer) normalizeDescription(desc string) string {
 }
 
 // findBestSimilarityMatch finds the most similar training example using text similarity
-func (ec *EmbeddingsCategorizer) findBestSimilarityMatch(normalizedDesc string, amount float64) CategoryPrediction {
+func (ec *EmbeddingsCategorizer) findBestSimilarityMatch(normalizedDesc string, amount int64) CategoryPrediction {
 	type scoredExample struct {
 		example TrainingExample
 		score   float64
@@ -273,7 +273,7 @@ func (ec *EmbeddingsCategorizer) calculateTextSimilarity(desc1, desc2 string) fl
 }
 
 // calculateAmountSimilarity calculates similarity based on transaction amounts
-func (ec *EmbeddingsCategorizer) calculateAmountSimilarity(amount1, amount2 float64) float64 {
+func (ec *EmbeddingsCategorizer) calculateAmountSimilarity(amount1, amount2 int64) float64 {
 	if amount1 == 0.0 && amount2 == 0.0 {
 		return 1.0
 	}
@@ -282,8 +282,8 @@ func (ec *EmbeddingsCategorizer) calculateAmountSimilarity(amount1, amount2 floa
 	}
 
 	// Calculate relative difference
-	diff := math.Abs(amount1 - amount2)
-	avg := (math.Abs(amount1) + math.Abs(amount2)) / 2.0
+	diff := math.Abs(float64(amount1) - float64(amount2))
+	avg := (math.Abs(float64(amount1)) + math.Abs(float64(amount2))) / 2.0
 
 	if avg == 0.0 {
 		return 1.0

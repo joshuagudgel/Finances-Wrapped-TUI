@@ -2,8 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -40,7 +38,7 @@ func NewTransactionEditState(tx *types.Transaction) *TransactionEditState {
 
 	return &TransactionEditState{
 		Original:         tx,
-		AmountInput:      fmt.Sprintf("%.2f", tx.Amount),
+		AmountInput:      types.FormatAmount(tx.Amount),
 		DescriptionInput: tx.Description,
 		DateInput:        tx.GetDateForDisplay(),
 		CategoryId:       tx.CategoryId,
@@ -94,19 +92,6 @@ func (es *TransactionEditState) ToTransaction() (*types.Transaction, error) {
 }
 
 // Helper method for amount parsing
-func parseAmount(amountStr string) (float64, error) {
-	trimmed := strings.TrimSpace(amountStr)
-	if trimmed == "" {
-		return 0, fmt.Errorf("amount cannot be empty")
-	}
-
-	// Remove currency symbols and commas
-	cleaned := regexp.MustCompile(`[\$,]`).ReplaceAllString(trimmed, "")
-
-	amount, err := strconv.ParseFloat(cleaned, 64)
-	if err != nil {
-		return 0, fmt.Errorf("invalid amount format")
-	}
-
-	return amount, nil
+func parseAmount(amountStr string) (int64, error) {
+	return types.ParseAmount(amountStr)
 }

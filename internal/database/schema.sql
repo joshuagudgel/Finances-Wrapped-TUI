@@ -91,7 +91,7 @@ CREATE TABLE bank_statements (
 CREATE TABLE transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     parent_id INTEGER,
-    amount DECIMAL(15,2) NOT NULL,
+    amount INTEGER NOT NULL,
     description TEXT NOT NULL,
     raw_description TEXT,
     date DATE NOT NULL,
@@ -104,7 +104,7 @@ CREATE TABLE transactions (
     FOREIGN KEY (parent_id) REFERENCES transactions(id) ON DELETE CASCADE,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
     FOREIGN KEY (statement_id) REFERENCES bank_statements(id) ON DELETE SET NULL,
-    CHECK (amount != 0),
+    CHECK (typeof(amount) = 'integer' AND amount != 0),
     CHECK (length(description) > 0),
     CHECK (transaction_type IN ('expense', 'income', 'transfer')),
     CHECK (is_split IN (0, 1))
@@ -219,4 +219,4 @@ CREATE TABLE schema_version (
     applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO schema_version (version) VALUES (1);
+INSERT INTO schema_version (version) VALUES (2);

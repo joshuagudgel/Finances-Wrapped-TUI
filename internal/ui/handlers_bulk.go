@@ -177,7 +177,7 @@ func (m model) handleSaveBulkEdit() (tea.Model, tea.Cmd) {
 
 			// Apply changes to temp transaction for validation
 			if !m.bulkAmountIsPlaceholder && strings.TrimSpace(m.bulkAmountValue) != "" {
-				if amount, err := strconv.ParseFloat(m.bulkAmountValue, 64); err == nil {
+				if amount, err := m.validator.Amount.ParseAmount(m.bulkAmountValue); err == nil {
 					tempTx.Amount = amount
 				}
 			}
@@ -224,7 +224,7 @@ func (m model) handleSaveBulkEdit() (tea.Model, tea.Cmd) {
 		if m.selectedTxIds[m.transactions[i].Id] {
 			// Apply amount if modified
 			if !m.bulkAmountIsPlaceholder && strings.TrimSpace(m.bulkAmountValue) != "" {
-				if amount, err := strconv.ParseFloat(m.bulkAmountValue, 64); err == nil {
+				if amount, err := m.validator.Amount.ParseAmount(m.bulkAmountValue); err == nil {
 					m.transactions[i].Amount = amount
 				}
 			}

@@ -20,7 +20,7 @@ func (m model) handleFieldNavigation(direction int) (tea.Model, tea.Cmd) {
 
 	// Initialize amount string when entering amount field
 	if m.editField == editAmount && m.editAmountStr == "" {
-		m.editAmountStr = strconv.FormatFloat(m.currTransaction.Amount, 'f', 2, 64)
+		m.editAmountStr = types.FormatAmount(m.currTransaction.Amount)
 	}
 
 	return m, nil
@@ -61,14 +61,14 @@ func (m model) handleFieldActivation() (tea.Model, tea.Cmd) {
 
 func (m model) enterAmountEditing() (tea.Model, tea.Cmd) {
 	m.isEditingAmount = true
-	m.editingAmountStr = strconv.FormatFloat(m.currTransaction.Amount, 'f', 2, 64)
+	m.editingAmountStr = types.FormatAmount(m.currTransaction.Amount)
 	return m, nil
 }
 
 func (m model) enterAmountEditingWithBackspace() (tea.Model, tea.Cmd) {
 	m.isEditingAmount = true
 	// Start with current value and immediately apply backspace
-	m.editingAmountStr = strconv.FormatFloat(m.currTransaction.Amount, 'f', 2, 64)
+	m.editingAmountStr = types.FormatAmount(m.currTransaction.Amount)
 	if len(m.editingAmountStr) > 0 {
 		m.editingAmountStr = m.editingAmountStr[:len(m.editingAmountStr)-1]
 	}
@@ -79,12 +79,19 @@ func (m model) handleAmountEditing(key string) (tea.Model, tea.Cmd) {
 	switch key {
 	case "enter", "esc":
 		m.isEditingAmount = false
-		if key == "enter" && m.editingAmountStr != "" {
-			if amount, err := strconv.ParseFloat(m.editingAmountStr, 64); err == nil {
+		if key == "enter" {
+			if amount, err := m.validator.Amount.ParseAmount(m.editingAmountStr); err == nil {
 				m.currTransaction.Amount = amount
+				m.editAmountStr = types.FormatAmount(amount)
 				// Validate field on enter (field commit)
 				m.validateCurrentTransaction()
+			} else {
+				m.fieldErrors["amount"] = err.Error()
+				m.hasValidationErrors = true
+				m.isEditingAmount = true
 			}
+		} else {
+			m.validateCurrentTransaction()
 		}
 		return m, nil
 	case "backspace":

@@ -1088,7 +1088,7 @@ func TestUndoImport(t *testing.T) {
 
 				// Create 3 transactions associated with this statement
 				for i := 0; i < 3; i++ {
-					tx := createTestTransaction(100.00*float64(i+1), fmt.Sprintf("Transaction %d", i+1), categoryId)
+					tx := createTestTransaction(10000*int64(i+1), fmt.Sprintf("Transaction %d", i+1), categoryId)
 					tx.StatementId = statementId
 					if err := store.Transactions.SaveTransaction(tx); err != nil {
 						t.Fatalf("Failed to save test transaction: %v", err)
@@ -1178,14 +1178,14 @@ func TestUndoImport(t *testing.T) {
 
 				// Create 2 transactions for target statement and 1 for other statement
 				for i := 0; i < 2; i++ {
-					tx := createTestTransaction(100.00, fmt.Sprintf("Target Transaction %d", i+1), categoryId)
+					tx := createTestTransaction(10000, fmt.Sprintf("Target Transaction %d", i+1), categoryId)
 					tx.StatementId = targetStatementId
 					if err := store.Transactions.SaveTransaction(tx); err != nil {
 						t.Fatalf("Failed to save target transaction: %v", err)
 					}
 				}
 
-				otherTx := createTestTransaction(200.00, "Other Transaction", categoryId)
+				otherTx := createTestTransaction(20000, "Other Transaction", categoryId)
 				otherTx.StatementId = otherStatementId
 				if err := store.Transactions.SaveTransaction(otherTx); err != nil {
 					t.Fatalf("Failed to save other transaction: %v", err)
@@ -1269,7 +1269,7 @@ func TestExtractPeriodFromTransactions(t *testing.T) {
 				return []types.Transaction{
 					{
 						Id:     1,
-						Amount: 100.00,
+						Amount: 10000,
 						Date:   time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
 					},
 				}
@@ -1283,17 +1283,17 @@ func TestExtractPeriodFromTransactions(t *testing.T) {
 				return []types.Transaction{
 					{
 						Id:     1,
-						Amount: 100.00,
+						Amount: 10000,
 						Date:   time.Date(2024, 1, 5, 0, 0, 0, 0, time.UTC),
 					},
 					{
 						Id:     2,
-						Amount: 200.00,
+						Amount: 20000,
 						Date:   time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
 					},
 					{
 						Id:     3,
-						Amount: 300.00,
+						Amount: 30000,
 						Date:   time.Date(2024, 1, 25, 0, 0, 0, 0, time.UTC),
 					},
 				}
@@ -1307,22 +1307,22 @@ func TestExtractPeriodFromTransactions(t *testing.T) {
 				return []types.Transaction{
 					{
 						Id:     1,
-						Amount: 100.00,
+						Amount: 10000,
 						Date:   time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
 					},
 					{
 						Id:     2,
-						Amount: 200.00,
+						Amount: 20000,
 						Date:   time.Date(2024, 1, 5, 0, 0, 0, 0, time.UTC), // Earlier date
 					},
 					{
 						Id:     3,
-						Amount: 300.00,
+						Amount: 30000,
 						Date:   time.Date(2024, 1, 25, 0, 0, 0, 0, time.UTC), // Later date
 					},
 					{
 						Id:     4,
-						Amount: 400.00,
+						Amount: 40000,
 						Date:   time.Date(2024, 1, 10, 0, 0, 0, 0, time.UTC), // Middle date
 					},
 				}
@@ -1336,17 +1336,17 @@ func TestExtractPeriodFromTransactions(t *testing.T) {
 				return []types.Transaction{
 					{
 						Id:     1,
-						Amount: 100.00,
+						Amount: 10000,
 						Date:   time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC),
 					},
 					{
 						Id:     2,
-						Amount: 200.00,
+						Amount: 20000,
 						Date:   time.Date(2024, 2, 15, 0, 0, 0, 0, time.UTC),
 					},
 					{
 						Id:     3,
-						Amount: 300.00,
+						Amount: 30000,
 						Date:   time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC),
 					},
 				}
@@ -1361,17 +1361,17 @@ func TestExtractPeriodFromTransactions(t *testing.T) {
 				return []types.Transaction{
 					{
 						Id:     1,
-						Amount: 100.00,
+						Amount: 10000,
 						Date:   sameDate,
 					},
 					{
 						Id:     2,
-						Amount: 200.00,
+						Amount: 20000,
 						Date:   sameDate,
 					},
 					{
 						Id:     3,
-						Amount: 300.00,
+						Amount: 30000,
 						Date:   sameDate,
 					},
 				}
@@ -1385,12 +1385,12 @@ func TestExtractPeriodFromTransactions(t *testing.T) {
 				return []types.Transaction{
 					{
 						Id:     1,
-						Amount: 100.00,
+						Amount: 10000,
 						Date:   time.Date(2023, 12, 31, 0, 0, 0, 0, time.UTC),
 					},
 					{
 						Id:     2,
-						Amount: 200.00,
+						Amount: 20000,
 						Date:   time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
 					},
 				}

@@ -3,7 +3,6 @@ package ui
 import (
 	"budget-tracker-tui/internal/types"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 
@@ -20,8 +19,8 @@ func (m model) enterSplitMode() (tea.Model, tea.Cmd) {
 
 	// Pre-populate with half amounts (requirement E)
 	halfAmount := m.currTransaction.Amount / 2
-	m.splitAmount1 = fmt.Sprintf("%.2f", halfAmount)
-	m.splitAmount2 = fmt.Sprintf("%.2f", halfAmount)
+	m.splitAmount1 = types.FormatAmount(halfAmount)
+	m.splitAmount2 = types.FormatAmount(m.currTransaction.Amount - halfAmount)
 
 	// Add default description values with part tags
 	m.splitDesc1 = m.currTransaction.Description + " (part 1)"
@@ -443,19 +442,23 @@ func (m model) handleSaveSplit() (tea.Model, tea.Cmd) {
 	}
 
 	// Parse amounts
-	amount1, err1 := strconv.ParseFloat(m.splitAmount1, 64)
-	amount2, err2 := strconv.ParseFloat(m.splitAmount2, 64)
+	amount1, err1 := m.validator.Amount.ParseAmount(m.splitAmount1)
+	amount2, err2 := m.validator.Amount.ParseAmount(m.splitAmount2)
 
 	if err1 != nil || err2 != nil {
 		m.splitMessage = "Error: Invalid amount format"
 		return m, nil
 	}
 
-	// Validate amounts add up to original (with epsilon for floating point)
-	total := amount1 + amount2
-	if math.Abs(total-m.currTransaction.Amount) > 0.01 {
-		m.splitMessage = fmt.Sprintf("Error: Split amounts (%.2f) don't match original (%.2f)",
-			total, m.currTransaction.Amount)
+	// Validate amounts add up to the original.
+	total, err := types.AddAmounts(amount1, amount2)
+	if err != nil {
+		m.splitMessage = err.Error()
+		return m, nil
+	}
+	if total != m.currTransaction.Amount {
+		m.splitMessage = fmt.Sprintf("Error: Split amounts (%s) don't match original (%s)",
+			types.FormatAmount(total), types.FormatAmount(m.currTransaction.Amount))
 		return m, nil
 	}
 
@@ -498,7 +501,7 @@ func (m model) handleSaveSplit() (tea.Model, tea.Cmd) {
 	}
 
 	// Save split using store method
-	err := m.store.Transactions.SplitTransaction(m.currTransaction.Id, []types.Transaction{split1, split2})
+	err = m.store.Transactions.SplitTransaction(m.currTransaction.Id, []types.Transaction{split1, split2})
 	if err != nil {
 		m.splitMessage = fmt.Sprintf("Error saving split: %v", err)
 		return m, nil

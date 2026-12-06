@@ -5,6 +5,7 @@ import (
 	"budget-tracker-tui/internal/types"
 	"database/sql"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -178,7 +179,7 @@ func createTestBankStatement(t *testing.T, conn *database.Connection, filename s
 }
 
 // createTestTransaction creates a test transaction with minimal required fields
-func createTestTransaction(amount float64, description string, categoryId int64) types.Transaction {
+func createTestTransaction(amount int64, description string, categoryId int64) types.Transaction {
 	return types.Transaction{
 		Amount:          amount,
 		Description:     description,
@@ -199,7 +200,7 @@ func assertTransactionEqual(t *testing.T, expected, actual types.Transaction) {
 		t.Errorf("ID: expected %d, got %d", expected.Id, actual.Id)
 	}
 	if actual.Amount != expected.Amount {
-		t.Errorf("Amount: expected %.2f, got %.2f", expected.Amount, actual.Amount)
+		t.Errorf("Amount: expected %d, got %d", expected.Amount, actual.Amount)
 	}
 	if actual.Description != expected.Description {
 		t.Errorf("Description: expected %s, got %s", expected.Description, actual.Description)
@@ -241,7 +242,7 @@ func TestGetTransactions(t *testing.T) {
 			name: "single transaction retrieved correctly",
 			setupData: func(t *testing.T, store *TransactionStore, conn *database.Connection) []types.Transaction {
 				categoryId := createTestCategory(t, conn, "Test Category")
-				tx := createTestTransaction(100.50, "Test transaction", categoryId)
+				tx := createTestTransaction(10050, "Test transaction", categoryId)
 
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save test transaction: %v", err)
@@ -256,8 +257,8 @@ func TestGetTransactions(t *testing.T) {
 				}
 
 				// Basic field validation (ID will be different due to auto-increment)
-				if actual[0].Amount != 100.50 {
-					t.Errorf("Amount: expected 100.50, got %.2f", actual[0].Amount)
+				if actual[0].Amount != 10050 {
+					t.Errorf("Amount: expected 10050 cents, got %d", actual[0].Amount)
 				}
 				if actual[0].Description != "Test transaction" {
 					t.Errorf("Description: expected 'Test transaction', got '%s'", actual[0].Description)
@@ -270,13 +271,13 @@ func TestGetTransactions(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create transactions with different dates
-				tx1 := createTestTransaction(100.00, "Oldest transaction", categoryId)
+				tx1 := createTestTransaction(10000, "Oldest transaction", categoryId)
 				tx1.Date = time.Date(2024, 1, 10, 0, 0, 0, 0, time.UTC)
 
-				tx2 := createTestTransaction(200.00, "Middle transaction", categoryId)
+				tx2 := createTestTransaction(20000, "Middle transaction", categoryId)
 				tx2.Date = time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC)
 
-				tx3 := createTestTransaction(300.00, "Newest transaction", categoryId)
+				tx3 := createTestTransaction(30000, "Newest transaction", categoryId)
 				tx3.Date = time.Date(2024, 1, 20, 0, 0, 0, 0, time.UTC)
 
 				// Save in random order
@@ -324,10 +325,10 @@ func TestGetTransactions(t *testing.T) {
 
 				sameDate := time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC)
 
-				tx1 := createTestTransaction(100.00, "First saved", categoryId)
+				tx1 := createTestTransaction(10000, "First saved", categoryId)
 				tx1.Date = sameDate
 
-				tx2 := createTestTransaction(200.00, "Second saved", categoryId)
+				tx2 := createTestTransaction(20000, "Second saved", categoryId)
 				tx2.Date = sameDate
 
 				// Save in order (first will have lower ID)
@@ -422,7 +423,7 @@ func TestGetTransactionsByStatement(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 				statementId := createTestBankStatement(t, conn, "test_statement.csv")
 
-				tx := createTestTransaction(150.75, "Statement transaction", categoryId)
+				tx := createTestTransaction(15075, "Statement transaction", categoryId)
 				tx.StatementId = statementId
 
 				if err := store.SaveTransaction(tx); err != nil {
@@ -437,8 +438,8 @@ func TestGetTransactionsByStatement(t *testing.T) {
 					t.Fatalf("Expected 1 transaction, got %d", len(actual))
 				}
 
-				if actual[0].Amount != 150.75 {
-					t.Errorf("Amount: expected 150.75, got %.2f", actual[0].Amount)
+				if actual[0].Amount != 15075 {
+					t.Errorf("Amount: expected 15075 cents, got %d", actual[0].Amount)
 				}
 				if actual[0].Description != "Statement transaction" {
 					t.Errorf("Description: expected 'Statement transaction', got '%s'", actual[0].Description)
@@ -455,15 +456,15 @@ func TestGetTransactionsByStatement(t *testing.T) {
 				statementId2 := createTestBankStatement(t, conn, "statement2.csv")
 
 				// Create transactions for different statements
-				tx1 := createTestTransaction(100.00, "Statement 1 - Transaction 1", categoryId)
+				tx1 := createTestTransaction(10000, "Statement 1 - Transaction 1", categoryId)
 				tx1.StatementId = statementId1
 				tx1.Date = time.Date(2024, 1, 10, 0, 0, 0, 0, time.UTC)
 
-				tx2 := createTestTransaction(200.00, "Statement 2 - Transaction 1", categoryId)
+				tx2 := createTestTransaction(20000, "Statement 2 - Transaction 1", categoryId)
 				tx2.StatementId = statementId2
 				tx2.Date = time.Date(2024, 1, 11, 0, 0, 0, 0, time.UTC)
 
-				tx3 := createTestTransaction(300.00, "Statement 1 - Transaction 2", categoryId)
+				tx3 := createTestTransaction(30000, "Statement 1 - Transaction 2", categoryId)
 				tx3.StatementId = statementId1
 				tx3.Date = time.Date(2024, 1, 12, 0, 0, 0, 0, time.UTC)
 
@@ -509,7 +510,7 @@ func TestGetTransactionsByStatement(t *testing.T) {
 				statementId := createTestBankStatement(t, conn, "real_statement.csv")
 
 				// Create transaction for real statement
-				tx := createTestTransaction(100.00, "Real transaction", categoryId)
+				tx := createTestTransaction(10000, "Real transaction", categoryId)
 				tx.StatementId = statementId
 
 				if err := store.SaveTransaction(tx); err != nil {
@@ -533,11 +534,11 @@ func TestGetTransactionsByStatement(t *testing.T) {
 				statementId := createTestBankStatement(t, conn, "test_statement.csv")
 
 				// Create transaction without statement ID
-				txWithoutStatement := createTestTransaction(100.00, "No statement", categoryId)
+				txWithoutStatement := createTestTransaction(10000, "No statement", categoryId)
 				// StatementId remains empty
 
 				// Create transaction with statement ID
-				txWithStatement := createTestTransaction(200.00, "With statement", categoryId)
+				txWithStatement := createTestTransaction(20000, "With statement", categoryId)
 				txWithStatement.StatementId = statementId
 
 				if err := store.SaveTransaction(txWithoutStatement); err != nil {
@@ -604,7 +605,7 @@ func TestSaveTransaction(t *testing.T) {
 			name: "insert new transaction with ID 0",
 			setupData: func(t *testing.T, store *TransactionStore, conn *database.Connection) types.Transaction {
 				categoryId := createTestCategory(t, conn, "Test Category")
-				tx := createTestTransaction(123.45, "New transaction", categoryId)
+				tx := createTestTransaction(12345, "New transaction", categoryId)
 				tx.Id = 0 // Ensure it's treated as new
 				return tx
 			},
@@ -625,8 +626,8 @@ func TestSaveTransaction(t *testing.T) {
 				}
 
 				saved := transactions[0]
-				if saved.Amount != 123.45 {
-					t.Errorf("Amount: expected 123.45, got %.2f", saved.Amount)
+				if saved.Amount != 12345 {
+					t.Errorf("Amount: expected 12345 cents, got %d", saved.Amount)
 				}
 				if saved.Description != "New transaction" {
 					t.Errorf("Description: expected 'New transaction', got '%s'", saved.Description)
@@ -642,7 +643,7 @@ func TestSaveTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 				return types.Transaction{
 					Id:              0,
-					Amount:          99.99,
+					Amount:          9999,
 					Description:     "Minimal transaction",
 					Date:            time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC),
 					CategoryId:      categoryId,
@@ -680,7 +681,7 @@ func TestSaveTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 				statementId := createTestBankStatement(t, conn, "test_statement.csv")
 
-				tx := createTestTransaction(200.00, "Statement transaction", categoryId)
+				tx := createTestTransaction(20000, "Statement transaction", categoryId)
 				tx.StatementId = statementId
 				return tx
 			},
@@ -707,7 +708,7 @@ func TestSaveTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// First insert a transaction
-				originalTx := createTestTransaction(100.00, "Original description", categoryId)
+				originalTx := createTestTransaction(10000, "Original description", categoryId)
 				if err := store.SaveTransaction(originalTx); err != nil {
 					t.Fatalf("Failed to insert original transaction: %v", err)
 				}
@@ -723,7 +724,7 @@ func TestSaveTransaction(t *testing.T) {
 
 				// Modify the transaction for update
 				updatedTx := transactions[0]
-				updatedTx.Amount = 150.50
+				updatedTx.Amount = 15050
 				updatedTx.Description = "Updated description"
 				updatedTx.TransactionType = "income"
 
@@ -745,8 +746,8 @@ func TestSaveTransaction(t *testing.T) {
 				}
 
 				updated := transactions[0]
-				if updated.Amount != 150.50 {
-					t.Errorf("Amount: expected 150.50, got %.2f", updated.Amount)
+				if updated.Amount != 15050 {
+					t.Errorf("Amount: expected 15050 cents, got %d", updated.Amount)
 				}
 				if updated.Description != "Updated description" {
 					t.Errorf("Description: expected 'Updated description', got '%s'", updated.Description)
@@ -763,7 +764,7 @@ func TestSaveTransaction(t *testing.T) {
 			name: "insert transaction with negative amount",
 			setupData: func(t *testing.T, store *TransactionStore, conn *database.Connection) types.Transaction {
 				categoryId := createTestCategory(t, conn, "Test Category")
-				tx := createTestTransaction(-75.25, "Negative transaction", categoryId)
+				tx := createTestTransaction(-7525, "Negative transaction", categoryId)
 				return tx
 			},
 			expectError: false,
@@ -778,8 +779,8 @@ func TestSaveTransaction(t *testing.T) {
 				}
 
 				saved := transactions[0]
-				if saved.Amount != -75.25 {
-					t.Errorf("Amount: expected -75.25, got %.2f", saved.Amount)
+				if saved.Amount != -7525 {
+					t.Errorf("Amount: expected -7525 cents, got %d", saved.Amount)
 				}
 			},
 		},
@@ -789,7 +790,7 @@ func TestSaveTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// First create parent transaction
-				parentTx := createTestTransaction(200.00, "Parent transaction", categoryId)
+				parentTx := createTestTransaction(20000, "Parent transaction", categoryId)
 				if err := store.SaveTransaction(parentTx); err != nil {
 					t.Fatalf("Failed to save parent transaction: %v", err)
 				}
@@ -802,7 +803,7 @@ func TestSaveTransaction(t *testing.T) {
 				parentId := transactions[0].Id
 
 				// Create child transaction
-				childTx := createTestTransaction(50.00, "Child transaction", categoryId)
+				childTx := createTestTransaction(5000, "Child transaction", categoryId)
 				childTx.ParentId = &parentId
 				childTx.IsSplit = true
 
@@ -887,7 +888,7 @@ func TestDeleteTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create and save a transaction
-				tx := createTestTransaction(100.00, "To be deleted", categoryId)
+				tx := createTestTransaction(10000, "To be deleted", categoryId)
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save transaction: %v", err)
 				}
@@ -933,9 +934,9 @@ func TestDeleteTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create multiple transactions
-				tx1 := createTestTransaction(100.00, "Keep this one", categoryId)
-				tx2 := createTestTransaction(200.00, "Delete this one", categoryId)
-				tx3 := createTestTransaction(300.00, "Keep this too", categoryId)
+				tx1 := createTestTransaction(10000, "Keep this one", categoryId)
+				tx2 := createTestTransaction(20000, "Delete this one", categoryId)
+				tx3 := createTestTransaction(30000, "Keep this too", categoryId)
 
 				if err := store.SaveTransaction(tx1); err != nil {
 					t.Fatalf("Failed to save transaction 1: %v", err)
@@ -1013,7 +1014,7 @@ func TestDeleteTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create a transaction but delete a different ID
-				tx := createTestTransaction(100.00, "Real transaction", categoryId)
+				tx := createTestTransaction(10000, "Real transaction", categoryId)
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save transaction: %v", err)
 				}
@@ -1044,7 +1045,7 @@ func TestDeleteTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create parent transaction
-				parentTx := createTestTransaction(200.00, "Parent transaction", categoryId)
+				parentTx := createTestTransaction(20000, "Parent transaction", categoryId)
 				if err := store.SaveTransaction(parentTx); err != nil {
 					t.Fatalf("Failed to save parent transaction: %v", err)
 				}
@@ -1057,7 +1058,7 @@ func TestDeleteTransaction(t *testing.T) {
 				parentId := transactions[0].Id
 
 				// Create child transaction
-				childTx := createTestTransaction(50.00, "Child transaction", categoryId)
+				childTx := createTestTransaction(5000, "Child transaction", categoryId)
 				childTx.ParentId = &parentId
 				childTx.IsSplit = true
 
@@ -1090,7 +1091,7 @@ func TestDeleteTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create parent transaction
-				parentTx := createTestTransaction(200.00, "Parent transaction", categoryId)
+				parentTx := createTestTransaction(20000, "Parent transaction", categoryId)
 				if err := store.SaveTransaction(parentTx); err != nil {
 					t.Fatalf("Failed to save parent transaction: %v", err)
 				}
@@ -1103,7 +1104,7 @@ func TestDeleteTransaction(t *testing.T) {
 				parentId := transactions[0].Id
 
 				// Create child transaction
-				childTx := createTestTransaction(50.00, "Child transaction", categoryId)
+				childTx := createTestTransaction(5000, "Child transaction", categoryId)
 				childTx.ParentId = &parentId
 				childTx.IsSplit = true
 
@@ -1187,6 +1188,45 @@ func TestDeleteTransaction(t *testing.T) {
 
 // SplitTransaction Test Suite
 
+func TestSplitTransactionExactCents(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "split.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := configureTestConnection(db); err != nil {
+		t.Fatal(err)
+	}
+	conn := &database.Connection{DB: db}
+	if err := conn.InitializeSchema(); err != nil {
+		t.Fatal(err)
+	}
+	store := NewTransactionStore(conn)
+	if err := store.SaveTransaction(createTestTransaction(101, "Original", 1)); err != nil {
+		t.Fatal(err)
+	}
+	transactions, err := store.GetTransactions()
+	if err != nil || len(transactions) != 1 {
+		t.Fatalf("get transaction: %v, %v", transactions, err)
+	}
+	id := transactions[0].Id
+	splits := []types.Transaction{createTestTransaction(50, "First", 1), createTestTransaction(50, "Second", 1)}
+	if err := store.SplitTransaction(id, splits); err == nil {
+		t.Fatal("one-cent mismatch should fail")
+	}
+	splits[1].Amount = 51
+	if err := store.SplitTransaction(id, splits); err != nil {
+		t.Fatal(err)
+	}
+	transactions, err = store.GetTransactions()
+	if err != nil || len(transactions) != 2 {
+		t.Fatalf("get splits: %v, %v", transactions, err)
+	}
+	if transactions[0].Amount+transactions[1].Amount != 101 {
+		t.Fatalf("split amounts do not total 101 cents: %v", transactions)
+	}
+}
+
 func TestSplitTransaction(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -1203,7 +1243,7 @@ func TestSplitTransaction(t *testing.T) {
 				categoryId2 := createTestCategory(t, conn, "Category 2")
 
 				// Create original transaction
-				originalTx := createTestTransaction(200.00, "Original transaction", categoryId1)
+				originalTx := createTestTransaction(20000, "Original transaction", categoryId1)
 				if err := store.SaveTransaction(originalTx); err != nil {
 					t.Fatalf("Failed to save original transaction: %v", err)
 				}
@@ -1216,8 +1256,8 @@ func TestSplitTransaction(t *testing.T) {
 				parentId := transactions[0].Id
 
 				// Create exactly 2 splits that add up to original amount (200.00)
-				split1 := createTestTransaction(120.00, "Split 1", categoryId1)
-				split2 := createTestTransaction(80.00, "Split 2", categoryId2)
+				split1 := createTestTransaction(12000, "Split 1", categoryId1)
+				split2 := createTestTransaction(8000, "Split 2", categoryId2)
 
 				return parentId, []types.Transaction{split1, split2}
 			},
@@ -1251,8 +1291,8 @@ func TestSplitTransaction(t *testing.T) {
 				if !modifiedParent.IsSplit {
 					t.Error("Parent transaction should have IsSplit = true")
 				}
-				if modifiedParent.Amount != 120.00 {
-					t.Errorf("Modified parent amount: expected 120.00, got %.2f", modifiedParent.Amount)
+				if modifiedParent.Amount != 12000 {
+					t.Errorf("Modified parent amount: expected 12000 cents, got %d", modifiedParent.Amount)
 				}
 				if modifiedParent.Description != "Split 1" {
 					t.Errorf("Modified parent description: expected 'Split 1', got '%s'", modifiedParent.Description)
@@ -1262,8 +1302,8 @@ func TestSplitTransaction(t *testing.T) {
 				if newSplit.IsSplit {
 					t.Error("New split transaction should have IsSplit = false")
 				}
-				if newSplit.Amount != 80.00 {
-					t.Errorf("New split amount: expected 80.00, got %.2f", newSplit.Amount)
+				if newSplit.Amount != 8000 {
+					t.Errorf("New split amount: expected 8000 cents, got %d", newSplit.Amount)
 				}
 				if newSplit.Description != "Split 2" {
 					t.Errorf("New split description: expected 'Split 2', got '%s'", newSplit.Description)
@@ -1276,7 +1316,7 @@ func TestSplitTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create original transaction
-				originalTx := createTestTransaction(200.00, "Original transaction", categoryId)
+				originalTx := createTestTransaction(20000, "Original transaction", categoryId)
 				if err := store.SaveTransaction(originalTx); err != nil {
 					t.Fatalf("Failed to save original transaction: %v", err)
 				}
@@ -1289,8 +1329,8 @@ func TestSplitTransaction(t *testing.T) {
 				parentId := transactions[0].Id
 
 				// Create splits that DON'T add up to original (150 + 60 = 210, not 200)
-				split1 := createTestTransaction(150.00, "Split 1", categoryId)
-				split2 := createTestTransaction(60.00, "Split 2", categoryId)
+				split1 := createTestTransaction(15000, "Split 1", categoryId)
+				split2 := createTestTransaction(6000, "Split 2", categoryId)
 
 				return parentId, []types.Transaction{split1, split2}
 			},
@@ -1315,8 +1355,8 @@ func TestSplitTransaction(t *testing.T) {
 					if original.IsSplit {
 						t.Error("Original transaction should not be marked as split after failed operation")
 					}
-					if original.Amount != 200.00 {
-						t.Errorf("Original amount should remain 200.00, got %.2f", original.Amount)
+					if original.Amount != 20000 {
+						t.Errorf("Original amount should remain 20000 cents, got %d", original.Amount)
 					}
 				}
 			},
@@ -1327,8 +1367,8 @@ func TestSplitTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create splits for nonexistent parent
-				split1 := createTestTransaction(100.00, "Split 1", categoryId)
-				split2 := createTestTransaction(100.00, "Split 2", categoryId)
+				split1 := createTestTransaction(10000, "Split 1", categoryId)
+				split2 := createTestTransaction(10000, "Split 2", categoryId)
 
 				return 99999, []types.Transaction{split1, split2} // nonexistent parent ID
 			},
@@ -1355,7 +1395,7 @@ func TestSplitTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create original transaction
-				originalTx := createTestTransaction(300.00, "Original transaction", categoryId)
+				originalTx := createTestTransaction(30000, "Original transaction", categoryId)
 				if err := store.SaveTransaction(originalTx); err != nil {
 					t.Fatalf("Failed to save original transaction: %v", err)
 				}
@@ -1368,9 +1408,9 @@ func TestSplitTransaction(t *testing.T) {
 				parentId := transactions[0].Id
 
 				// Try to create 3 splits (should fail - only 2 allowed)
-				split1 := createTestTransaction(100.00, "Split 1", categoryId)
-				split2 := createTestTransaction(100.00, "Split 2", categoryId)
-				split3 := createTestTransaction(100.00, "Split 3", categoryId)
+				split1 := createTestTransaction(10000, "Split 1", categoryId)
+				split2 := createTestTransaction(10000, "Split 2", categoryId)
+				split3 := createTestTransaction(10000, "Split 3", categoryId)
 
 				return parentId, []types.Transaction{split1, split2, split3}
 			},
@@ -1387,7 +1427,7 @@ func TestSplitTransaction(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create original transaction
-				originalTx := createTestTransaction(200.00, "Original transaction", categoryId)
+				originalTx := createTestTransaction(20000, "Original transaction", categoryId)
 				if err := store.SaveTransaction(originalTx); err != nil {
 					t.Fatalf("Failed to save original transaction: %v", err)
 				}
@@ -1431,7 +1471,7 @@ func TestSplitTransaction(t *testing.T) {
 				statementId := createTestBankStatement(t, conn, "test_statement.csv")
 
 				// Create original transaction with statement ID
-				originalTx := createTestTransaction(200.00, "Statement transaction", categoryId)
+				originalTx := createTestTransaction(20000, "Statement transaction", categoryId)
 				originalTx.StatementId = statementId
 				if err := store.SaveTransaction(originalTx); err != nil {
 					t.Fatalf("Failed to save original transaction: %v", err)
@@ -1445,8 +1485,8 @@ func TestSplitTransaction(t *testing.T) {
 				parentId := transactions[0].Id
 
 				// Create splits that add up to original amount
-				split1 := createTestTransaction(120.00, "Split 1", categoryId)
-				split2 := createTestTransaction(80.00, "Split 2", categoryId)
+				split1 := createTestTransaction(12000, "Split 1", categoryId)
+				split2 := createTestTransaction(8000, "Split 2", categoryId)
 
 				return parentId, []types.Transaction{split1, split2}
 			},
@@ -1521,7 +1561,7 @@ func TestGetTransactionByID(t *testing.T) {
 			name: "existing transaction returns correct data",
 			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) int64 {
 				categoryId := createTestCategory(t, conn, "Test Category")
-				tx := createTestTransaction(100.50, "Test transaction", categoryId)
+				tx := createTestTransaction(10050, "Test transaction", categoryId)
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save test transaction: %v", err)
 				}
@@ -1543,8 +1583,8 @@ func TestGetTransactionByID(t *testing.T) {
 				if result == nil {
 					t.Fatal("Expected transaction but got nil")
 				}
-				if result.Amount != 100.50 {
-					t.Errorf("Expected amount 100.50, got %.2f", result.Amount)
+				if result.Amount != 10050 {
+					t.Errorf("Expected amount 10050 cents, got %d", result.Amount)
 				}
 				if result.Description != "Test transaction" {
 					t.Errorf("Expected description 'Test transaction', got '%s'", result.Description)
@@ -1572,7 +1612,7 @@ func TestGetTransactionByID(t *testing.T) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 				statementId := createTestBankStatement(t, conn, "test_statement.csv")
 
-				tx := createTestTransaction(200.00, "Statement transaction", categoryId)
+				tx := createTestTransaction(20000, "Statement transaction", categoryId)
 				tx.StatementId = statementId
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save transaction: %v", err)
@@ -1595,8 +1635,8 @@ func TestGetTransactionByID(t *testing.T) {
 				if result.StatementId == 0 {
 					t.Error("StatementId should be preserved")
 				}
-				if result.Amount != 200.00 {
-					t.Errorf("Expected amount 200.00, got %.2f", result.Amount)
+				if result.Amount != 20000 {
+					t.Errorf("Expected amount 20000 cents, got %d", result.Amount)
 				}
 			},
 		},
@@ -1624,22 +1664,22 @@ func TestGetTransactionByID(t *testing.T) {
 func TestFindDuplicateTransactions(t *testing.T) {
 	tests := []struct {
 		name     string
-		setup    func(*testing.T, *TransactionStore, *database.Connection) (string, float64, string) // returns search criteria
+		setup    func(*testing.T, *TransactionStore, *database.Connection) (string, int64, string) // returns search criteria
 		validate func(*testing.T, []types.Transaction, error)                                        // validates results
 	}{
 		{
 			name: "finds exact match",
-			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, float64, string) {
+			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, int64, string) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create transaction with specific data
-				tx := createTestTransaction(150.75, "Exact match transaction", categoryId)
+				tx := createTestTransaction(15075, "Exact match transaction", categoryId)
 				tx.Date = time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save transaction: %v", err)
 				}
 
-				return "2024-03-15", 150.75, "Exact match transaction"
+				return "2024-03-15", 15075, "Exact match transaction"
 			},
 			validate: func(t *testing.T, results []types.Transaction, err error) {
 				if err != nil {
@@ -1649,8 +1689,8 @@ func TestFindDuplicateTransactions(t *testing.T) {
 					t.Errorf("Expected 1 duplicate, got %d", len(results))
 				}
 				if len(results) > 0 {
-					if results[0].Amount != 150.75 {
-						t.Errorf("Expected amount 150.75, got %.2f", results[0].Amount)
+					if results[0].Amount != 15075 {
+						t.Errorf("Expected amount 15075 cents, got %d", results[0].Amount)
 					}
 					if results[0].Description != "Exact match transaction" {
 						t.Errorf("Expected description 'Exact match transaction', got '%s'", results[0].Description)
@@ -1659,43 +1699,43 @@ func TestFindDuplicateTransactions(t *testing.T) {
 			},
 		},
 		{
-			name: "finds duplicate within amount epsilon",
-			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, float64, string) {
+			name: "one cent difference is not a duplicate",
+			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, int64, string) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create transaction that's within ±$0.01 (use $0.005 difference to be safely within epsilon)
-				tx := createTestTransaction(100.005, "Epsilon match transaction", categoryId)
+				tx := createTestTransaction(10001, "Epsilon match transaction", categoryId)
 				tx.Date = time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save transaction: %v", err)
 				}
 
-				// Search for amount that's $0.005 different (safely within <0.01)
-				return "2024-03-15", 100.00, "Epsilon match transaction"
+				// Search for a different cent amount
+				return "2024-03-15", 10000, "Epsilon match transaction"
 			},
 			validate: func(t *testing.T, results []types.Transaction, err error) {
 				if err != nil {
 					t.Fatalf("Unexpected error: %v", err)
 				}
-				if len(results) != 1 {
-					t.Errorf("Expected 1 duplicate within epsilon, got %d", len(results))
+				if len(results) != 0 {
+					t.Errorf("Expected no duplicate for a one-cent difference, got %d", len(results))
 				}
 			},
 		},
 		{
 			name: "no duplicates found for unique transaction",
-			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, float64, string) {
+			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, int64, string) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create transaction with different data
-				tx := createTestTransaction(200.00, "Different transaction", categoryId)
+				tx := createTestTransaction(20000, "Different transaction", categoryId)
 				tx.Date = time.Date(2024, 3, 10, 0, 0, 0, 0, time.UTC)
 				if err := store.SaveTransaction(tx); err != nil {
 					t.Fatalf("Failed to save transaction: %v", err)
 				}
 
 				// Search for completely different criteria
-				return "2024-03-15", 150.00, "Unique transaction"
+				return "2024-03-15", 15000, "Unique transaction"
 			},
 			validate: func(t *testing.T, results []types.Transaction, err error) {
 				if err != nil {
@@ -1708,19 +1748,19 @@ func TestFindDuplicateTransactions(t *testing.T) {
 		},
 		{
 			name: "multiple duplicates with same criteria",
-			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, float64, string) {
+			setup: func(t *testing.T, store *TransactionStore, conn *database.Connection) (string, int64, string) {
 				categoryId := createTestCategory(t, conn, "Test Category")
 
 				// Create multiple transactions with same data
 				for i := 0; i < 3; i++ {
-					tx := createTestTransaction(75.25, "Duplicate transaction", categoryId)
+					tx := createTestTransaction(7525, "Duplicate transaction", categoryId)
 					tx.Date = time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 					if err := store.SaveTransaction(tx); err != nil {
 						t.Fatalf("Failed to save transaction %d: %v", i, err)
 					}
 				}
 
-				return "2024-03-15", 75.25, "Duplicate transaction"
+				return "2024-03-15", 7525, "Duplicate transaction"
 			},
 			validate: func(t *testing.T, results []types.Transaction, err error) {
 				if err != nil {
@@ -1770,7 +1810,7 @@ func TestImportTransactionsFromCSV(t *testing.T) {
 				// Create test transactions for import
 				transactions := []types.Transaction{
 					{
-						Amount:          100.50,
+						Amount:          10050,
 						Description:     "Import transaction 1",
 						Date:            time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC),
 						CategoryId:      categoryId,
@@ -1779,7 +1819,7 @@ func TestImportTransactionsFromCSV(t *testing.T) {
 						UpdatedAt:       time.Now(),
 					},
 					{
-						Amount:          75.25,
+						Amount:          7525,
 						Description:     "Import transaction 2",
 						Date:            time.Date(2024, 3, 16, 0, 0, 0, 0, time.UTC),
 						CategoryId:      categoryId,

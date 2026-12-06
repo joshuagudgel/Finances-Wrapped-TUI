@@ -23,7 +23,7 @@ func Example() {
 	// Example 1: Valid transaction
 	validDate, _ := time.Parse("01-02-2006", "02-22-2024")
 	validTx := &types.Transaction{
-		Amount:      45.99,
+		Amount:      4599,
 		Description: "Lunch at downtown cafe",
 		Date:        validDate,
 		CategoryId:  1, // Food
@@ -64,7 +64,7 @@ func Example() {
 	// fmt.Println(\"\\n=== Field-by-field Validation ===\")
 	testDate, _ := time.Parse("01-02-2006", "12-31-2024")
 	testTx := &types.Transaction{
-		Amount:      123.456, // Too many decimals
+		Amount:      12345,
 		Description: "Valid description",
 		Date:        testDate,
 		CategoryId:  1, // Food
@@ -84,7 +84,7 @@ func Example() {
 	fmt.Println("\n=== Individual Validator Usage ===")
 
 	amountValidator := AmountValidator{}
-	if err := amountValidator.Validate(99.99); err != nil {
+	if err := amountValidator.Validate(9999); err != nil {
 		fmt.Printf("Amount validation failed: %s\n", err)
 	} else {
 		fmt.Println("Amount $99.99 is valid")
@@ -128,7 +128,7 @@ func Example() {
 		if amount, err := amountValidator.ParseAmount(amountStr); err != nil {
 			fmt.Printf("'%s' -> Error: %s\n", amountStr, err)
 		} else {
-			fmt.Printf("'%s' -> %.2f (valid)\n", amountStr, amount)
+			fmt.Printf("'%s' -> %s (valid)\n", amountStr, types.FormatAmount(amount))
 		}
 	}
 }
@@ -202,9 +202,9 @@ func BulkValidationExample() {
 	transaction3Date, _ := time.Parse("01-02-2006", "02-21-2024")
 
 	transactions := []*types.Transaction{
-		{Id: 1, Amount: 25.50, Description: "Lunch", Date: transaction1Date, CategoryId: 1},    // Food
+		{Id: 1, Amount: 2550, Description: "Lunch", Date: transaction1Date, CategoryId: 1},    // Food
 		{Id: 2, Amount: 0, Description: "", Date: transaction2Date, CategoryId: 99},            // Invalid
-		{Id: 3, Amount: 15.99, Description: "Bus fare", Date: transaction3Date, CategoryId: 2}, // Transportation
+		{Id: 3, Amount: 1599, Description: "Bus fare", Date: transaction3Date, CategoryId: 2}, // Transportation
 	}
 
 	results := validator.ValidateBulkEdit(transactions, categories)
